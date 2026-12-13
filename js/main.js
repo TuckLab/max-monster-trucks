@@ -1,5 +1,5 @@
 // ============================================================
-// MAIN ENTRY POINT: DOM BINDINGS, GARAGE, INPUT & GAME LOOP
+// MAIN ENTRY POINT: DOM BINDINGS, GARAGE, PARENT GATE & LOOP
 // ============================================================
 
 import {
@@ -38,6 +38,7 @@ import {
   openGiftBox,
   spawnObstacleAt,
   seedWorldForCurrentScene,
+  refreshActiveBalloonsForEdu,
   summonSantaSleigh,
   summonUfo,
   spawnComet
@@ -52,10 +53,42 @@ import {
   update
 } from './physics.js';
 import { render } from './renderer.js';
+import {
+  edu,
+  LEARNING_MODES,
+  getPossessiveName,
+  setChildName,
+  setLearningMode,
+  setVoiceEnabled,
+  setMissionsEnabled,
+  getActiveLetterTarget,
+  announceCurrentPrompt,
+  handleColorHit,
+  handleCountingHit,
+  handleLetterPop,
+  handleShapePop,
+  pickNextMission,
+  recordMissionEvent,
+  speak
+} from './edu.js';
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 const wrap = document.getElementById('canvas-wrap');
+
+const gameTitleEl = document.getElementById('gameTitle');
+const garageTitleEl = document.getElementById('garageTitle');
+const eduBarEl = document.getElementById('eduBar');
+const parentBtn = document.getElementById('parentBtn');
+const parentHintEl = document.getElementById('parentHint');
+const parentBackdrop = document.getElementById('parentBackdrop');
+const parentClose = document.getElementById('parentClose');
+const parentDone = document.getElementById('parentDone');
+const childNameInput = document.getElementById('childNameInput');
+const copyShareBtn = document.getElementById('copyShareBtn');
+const learningModeGrid = document.getElementById('learningModeGrid');
+const voiceToggleBtn = document.getElementById('voiceToggleBtn');
+const missionsToggleBtn = document.getElementById('missionsToggleBtn');
 
 const starCountEl = document.getElementById('starCount');
 const starBadgeEl = document.getElementById('starBadge');
@@ -94,6 +127,275 @@ state.onStarsChanged = (stars, best) => {
   starBadgeEl.classList.add('pop');
 };
 
+// ------------------------------------------------------------
+// CHILD NAME PERSONALIZATION & EDUCATIONAL HUD
+// ------------------------------------------------------------
+function applyChildNameToDOM(name) {
+  const poss = getPossessiveName(name);
+  document.title = poss + ' Monster Trucks';
+  if (gameTitleEl) gameTitleEl.textContent = poss + ' Monster Trucks';
+  if (welcomeBanner) welcomeBanner.textContent = 'Tap anywhere, ' + name + ' — or press the big buttons!';
+  if (garageTitleEl) garageTitleEl.textContent = '🎨 ' + poss + ' Truck Garage';
+  if (garageBackdrop) garageBackdrop.setAttribute('aria-label', poss + ' Truck Garage');
+  if (customizeBtn) customizeBtn.title = 'Customize ' + poss + ' Truck';
+  // Update King [Name] preset button tooltip if built
+  const kingBtn = presetRow && presetRow.children[5];
+  if (kingBtn) kingBtn.title = 'King ' + name;
+}
+
+function renderEduHud() {
+  if (!eduBarEl) return;
+  const showLearning = edu.learningMode !== 'free';
+  const showMission = edu.missionsEnabled && edu.mission;
+
+  if (!showLearning && !showMission) {
+    eduBarEl.classList.remove('visible');
+    eduBarEl.innerHTML = '';
+    return;
+  }
+
+  eduBarEl.classList.add('visible');
+  eduBarEl.innerHTML = '';
+
+  if (showLearning) {
+    const pill = document.createElement('button');
+    pill.type = 'button';
+    pill.className = 'edu-pill';
+    pill.title = 'Tap to hear prompt';
+
+    if (edu.learningMode === 'colors' && edu.targetColor) {
+      const swatch = document.createElement('span');
+      swatch.className = 'edu-color-swatch';
+      swatch.style.background = edu.targetColor.hex;
+      const txt = document.createElement('span');
+      txt.textContent = 'Find ' + edu.targetColor.name.toUpperCase() + '!';
+      pill.appendChild(swatch);
+      pill.appendChild(txt);
+    } else if (edu.learningMode === 'counting') {
+      pill.textContent = '🔢 Count: ' + edu.countValue + ' / 10';
+    } else if (edu.learningMode === 'abcs') {
+      if (edu.abcPhase === 'name') {
+        const prefix = document.createElement('span');
+        prefix.textContent = '🔤 Spell:';
+        pill.appendChild(prefix);
+        edu.abcNameLetters.forEach((ch, idx) => {
+          const tile = document.createElement('span');
+          tile.className =
+            'name-letter-tile' +
+            (idx < edu.abcNameIdx ? ' done' : idx === edu.abcNameIdx ? ' active' : '');
+          tile.textContent = ch;
+          pill.appendChild(tile);
+        });
+      } else {
+        pill.textContent = '🔤 Find Letter ' + getActiveLetterTarget() + '!';
+      }
+    } else if (edu.learningMode === 'shapes' && edu.targetShape) {
+      pill.textContent = 'Find ' + edu.targetShape.symbol + ' ' + edu.targetShape.name.toUpperCase() + '!';
+    }
+
+    pill.addEventListener('click', () => {
+      ensureAudio();
+      announceCurrentPrompt();
+    });
+    eduBarEl.appendChild(pill);
+  }
+
+  if (showMission) {
+    const mp = document.createElement('button');
+    mp.type = 'button';
+    mp.className = 'edu-pill mission-pill';
+    mp.title = 'Tap to hear mission';
+    mp.textContent =
+      edu.mission.icon + ' ' + edu.mission.label + ' (' + edu.mission.progress + '/' + edu.mission.goal + ')';
+    mp.addEventListener('click', () => {
+      ensureAudio();
+      speak(edu.mission.spokenPrompt);
+    });
+    eduBarEl.appendChild(mp);
+  }
+}
+
+edu.onNameUpdate = applyChildNameToDOM;
+edu.onHudUpdate = renderEduHud;
+
+// ------------------------------------------------------------
+// PARENT GATE (HOLD 1.2s) & PARENT SETTINGS MODAL
+// ------------------------------------------------------------
+let parentHoldTimer = null;
+let parentHintTimeout = null;
+let openedByHold = false;
+
+function showParentHint() {
+  if (!parentHintEl) return;
+  parentHintEl.classList.add('show');
+  if (parentHintTimeout) clearTimeout(parentHintTimeout);
+  parentHintTimeout = setTimeout(() => {
+    parentHintEl.classList.remove('show');
+  }, 2000);
+}
+
+function syncParentModalUI() {
+  if (childNameInput) childNameInput.value = edu.childName;
+  if (learningModeGrid) {
+    learningModeGrid.querySelectorAll('.mode-btn').forEach((btn) => {
+      btn.classList.toggle('selected', btn.dataset.mode === edu.learningMode);
+    });
+  }
+  if (voiceToggleBtn) {
+    voiceToggleBtn.classList.toggle('on', edu.voiceEnabled);
+    voiceToggleBtn.textContent = edu.voiceEnabled ? 'ON' : 'OFF';
+  }
+  if (missionsToggleBtn) {
+    missionsToggleBtn.classList.toggle('on', edu.missionsEnabled);
+    missionsToggleBtn.textContent = edu.missionsEnabled ? 'ON' : 'OFF';
+  }
+}
+
+function buildParentModalUI() {
+  if (!learningModeGrid) return;
+  learningModeGrid.innerHTML = '';
+  LEARNING_MODES.forEach((m) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'mode-btn';
+    btn.dataset.mode = m.id;
+    const title = document.createElement('span');
+    title.textContent = m.label;
+    const sub = document.createElement('small');
+    sub.textContent = m.desc;
+    btn.appendChild(title);
+    btn.appendChild(sub);
+    btn.addEventListener('click', () => {
+      ensureAudio();
+      setLearningMode(m.id, false);
+      refreshActiveBalloonsForEdu();
+      playPopSound(2);
+      syncParentModalUI();
+    });
+    learningModeGrid.appendChild(btn);
+  });
+  syncParentModalUI();
+}
+
+function openParentSettings() {
+  hideWelcome();
+  ensureAudio();
+  syncParentModalUI();
+  parentBackdrop.classList.add('open');
+  playPopSound(3);
+}
+
+function closeParentSettings() {
+  if (childNameInput) {
+    setChildName(childNameInput.value);
+  }
+  parentBackdrop.classList.remove('open');
+  refreshActiveBalloonsForEdu();
+  renderEduHud();
+  playChimeSound();
+  if (edu.learningMode !== 'free' || edu.missionsEnabled) {
+    announceCurrentPrompt();
+  }
+}
+
+if (parentBtn) {
+  const startHold = (e) => {
+    e.preventDefault();
+    openedByHold = false;
+    parentBtn.classList.add('holding');
+    parentHoldTimer = setTimeout(() => {
+      openedByHold = true;
+      parentBtn.classList.remove('holding');
+      openParentSettings();
+    }, 1200);
+  };
+
+  const cancelHold = () => {
+    parentBtn.classList.remove('holding');
+    if (parentHoldTimer) {
+      clearTimeout(parentHoldTimer);
+      parentHoldTimer = null;
+      if (!openedByHold) {
+        showParentHint();
+      }
+    }
+  };
+
+  parentBtn.addEventListener('pointerdown', startHold);
+  parentBtn.addEventListener('pointerup', cancelHold);
+  parentBtn.addEventListener('pointercancel', cancelHold);
+  parentBtn.addEventListener('pointerleave', cancelHold);
+}
+
+if (parentClose) parentClose.addEventListener('click', closeParentSettings);
+if (parentDone) parentDone.addEventListener('click', closeParentSettings);
+if (parentBackdrop) {
+  parentBackdrop.addEventListener('click', (e) => {
+    if (e.target === parentBackdrop) closeParentSettings();
+  });
+}
+
+if (childNameInput) {
+  childNameInput.addEventListener('input', () => {
+    setChildName(childNameInput.value);
+  });
+}
+
+if (copyShareBtn) {
+  copyShareBtn.addEventListener('click', () => {
+    const name = childNameInput ? childNameInput.value.trim() || edu.childName : edu.childName;
+    setChildName(name);
+    const url = new URL(window.location.href);
+    url.searchParams.set('name', edu.childName);
+    const link = url.toString();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(link).then(() => {
+        copyShareBtn.textContent = '✅ Copied!';
+        setTimeout(() => {
+          copyShareBtn.textContent = '🔗 Share';
+        }, 1800);
+      }).catch(() => {
+        window.history.replaceState({}, '', link);
+        copyShareBtn.textContent = '✅ Ready!';
+        setTimeout(() => {
+          copyShareBtn.textContent = '🔗 Share';
+        }, 1800);
+      });
+    } else {
+      window.history.replaceState({}, '', link);
+      copyShareBtn.textContent = '✅ Ready!';
+      setTimeout(() => {
+        copyShareBtn.textContent = '🔗 Share';
+      }, 1800);
+    }
+    playPopSound(2);
+  });
+}
+
+if (voiceToggleBtn) {
+  voiceToggleBtn.addEventListener('click', () => {
+    ensureAudio();
+    setVoiceEnabled(!edu.voiceEnabled);
+    playPopSound(2);
+    syncParentModalUI();
+    if (edu.voiceEnabled) {
+      speak('Hi ' + edu.childName + '!');
+    }
+  });
+}
+
+if (missionsToggleBtn) {
+  missionsToggleBtn.addEventListener('click', () => {
+    ensureAudio();
+    setMissionsEnabled(!edu.missionsEnabled, false);
+    playPopSound(2);
+    syncParentModalUI();
+  });
+}
+
+// ------------------------------------------------------------
+// GARAGE & TRUCK SWITCHING
+// ------------------------------------------------------------
 function hideWelcome() {
   if (!state.interacted) {
     state.interacted = true;
@@ -303,6 +605,11 @@ function cycleScene() {
     life: 1.25,
     color: '#ffffff'
   });
+
+  if (edu.missionsEnabled) {
+    pickNextMission(false);
+  }
+  speak(sc.name + '!', { priority: 'low' });
 }
 
 function resize() {
@@ -351,6 +658,11 @@ function handleCanvasPointer(clientX, clientY) {
         shape: 'star'
       });
       addStars(b.points || 5, b.x, b.y);
+      handleColorHit(b.colorId, b.x, b.y);
+      handleCountingHit(b.x, b.y);
+      handleLetterPop(b.letter, b.x, b.y);
+      handleShapePop(b.shapeId, b.x, b.y);
+      recordMissionEvent('balloon');
       return;
     }
   }
@@ -373,6 +685,7 @@ function handleCanvasPointer(clientX, clientY) {
         color: '#fef08a'
       });
       spawnObstacleAt(Math.max(truck.x + 150, s.x + 40), 'gift');
+      recordMissionEvent('buddy');
       return;
     }
   }
@@ -396,6 +709,7 @@ function handleCanvasPointer(clientX, clientY) {
         color: '#67e8f9'
       });
       spawnObstacleAt(Math.max(truck.x + 160, u.x + 30), 'gift');
+      recordMissionEvent('buddy');
       return;
     }
   }
@@ -555,6 +869,8 @@ function handleCanvasPointer(clientX, clientY) {
           color: '#fef08a'
         });
         addStars(5, b.x, state.groundY - 72);
+        handleCountingHit(b.x, state.groundY - 72);
+        recordMissionEvent('buddy');
         return;
       }
     }
@@ -587,6 +903,8 @@ function handleCanvasPointer(clientX, clientY) {
           color: '#67e8f9'
         });
         addStars(5, b.x, state.groundY - 72);
+        handleCountingHit(b.x, state.groundY - 72);
+        recordMissionEvent('buddy');
         return;
       }
     }
@@ -621,6 +939,8 @@ function handleCanvasPointer(clientX, clientY) {
           color: '#fef08a'
         });
         addStars(5, d.x, state.groundY - 82);
+        handleCountingHit(d.x, state.groundY - 82);
+        recordMissionEvent('buddy');
         return;
       }
     }
@@ -661,6 +981,7 @@ function handleCanvasPointer(clientX, clientY) {
           color: '#fef08a'
         });
         addStars(5, t.x + t.lean, tsy);
+        handleCountingHit(t.x + t.lean, tsy);
         return;
       }
     }
@@ -759,8 +1080,9 @@ starBadgeEl.addEventListener('click', () => {
   spawnConfetti(truck.x, truck.y - 90, 26);
 });
 
-// Keyboard controls for desktop/laptop testing
+// Keyboard controls for desktop/laptop testing (ignored when typing in Name input!)
 window.addEventListener('keydown', (e) => {
+  if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
   if (e.repeat) return;
   if (e.code === 'ArrowRight' || e.code === 'KeyD') {
     hideWelcome();
@@ -810,6 +1132,10 @@ function init() {
   resize();
   initSky();
   buildGarageUI();
+  buildParentModalUI();
+  applyChildNameToDOM(edu.childName);
+  renderEduHud();
+
   // Seed exciting immediate toys right in view: Car -> Mud -> Gift Box -> Trampoline -> Bubble Wash!
   spawnObstacleAt(420, 'car');
   spawnObstacleAt(690, 'mud');

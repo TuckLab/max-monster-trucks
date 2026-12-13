@@ -2,7 +2,7 @@
 // TRUCK ACTIONS & PHYSICS / WORLD SIMULATION
 // ============================================================
 
-import { BALLOON_COLORS, HORN_STYLES } from './config.js';
+import { HORN_STYLES } from './config.js';
 import { state, truck, customTruck, input, getCurrentScene } from './state.js';
 import {
   ensureAudio,
@@ -33,6 +33,15 @@ import {
   summonUfo,
   spawnComet
 } from './world.js';
+import {
+  pickBalloonEduProps,
+  handleColorHit,
+  handleCountingHit,
+  handleLetterPop,
+  handleShapePop,
+  recordMissionEvent,
+  speakVocab
+} from './edu.js';
 
 export function triggerDriveBurst() {
   ensureAudio();
@@ -75,6 +84,9 @@ export function triggerJump(mega, isTrampoline = false, isCosmic = false) {
     playJumpSound();
   }
 
+  recordMissionEvent('jump');
+  speakVocab(isTrampoline ? 'Boing! Up high!' : 'Jump up!');
+
   spawnParticles(truck.x, state.groundY - 8, isTrampoline || isCosmic ? 20 : 14, {
     minAng: -Math.PI,
     maxAng: 0,
@@ -101,6 +113,8 @@ export function triggerBlastOff() {
   truck.happyTimer = 1.6;
   state.screenShake = 8;
   playBlastOffSound();
+  recordMissionEvent('jump');
+  speakVocab('Blast off!');
 
   state.floatingTexts.push({
     x: truck.x,
@@ -193,6 +207,7 @@ export function triggerTurbo() {
   truck.happyTimer = 1.3;
   state.screenShake = 6;
   playEngineRev(true);
+  speakVocab('Go fast!');
   spawnConfetti(truck.x - 40 * truck.scale, truck.y - 50 * truck.scale, 16);
 }
 
@@ -212,12 +227,16 @@ export function triggerSmashDrop() {
   }
 
   spawnObstacleAt(dropX, dropType);
+  const eduProps = pickBalloonEduProps(true);
   state.balloons.push({
     x: dropX,
     baseY: state.groundY - 145,
     y: state.groundY - 145,
     r: 25,
-    color: BALLOON_COLORS[Math.floor(Math.random() * BALLOON_COLORS.length)],
+    color: eduProps.colorHex,
+    colorId: eduProps.colorId,
+    letter: eduProps.letter,
+    shapeId: eduProps.shapeId,
     phase: Math.random() * Math.PI * 2,
     points: 5,
     isGolden: false,
@@ -470,6 +489,10 @@ export function update(dt) {
           gravity: 420,
           shape: 'rect'
         });
+        handleColorHit(o.colorId, o.x, state.groundY - 52);
+        handleCountingHit(o.x, state.groundY - 52);
+        recordMissionEvent('car');
+        speakVocab('Smash!');
       }
     } else if (o.type === 'snowball') {
       if (o.crushed && o.crushAnim < 1) {
@@ -502,6 +525,9 @@ export function update(dt) {
           life: 1.0,
           color: '#e0f2fe'
         });
+        handleCountingHit(o.x, state.groundY - 62);
+        recordMissionEvent('snowball');
+        speakVocab('Snowball poof!');
       }
     } else if (o.type === 'meteor') {
       if (o.crushed && o.crushAnim < 1) {
@@ -534,6 +560,9 @@ export function update(dt) {
           life: 1.05,
           color: '#f5d0fe'
         });
+        handleCountingHit(o.x, state.groundY - 62);
+        recordMissionEvent('meteor');
+        speakVocab('Stardust!');
       }
     } else if (o.type === 'boulder') {
       if (o.crushed && o.crushAnim < 1) {
@@ -566,6 +595,9 @@ export function update(dt) {
           life: 1.0,
           color: '#bbf7d0'
         });
+        handleCountingHit(o.x, state.groundY - 58);
+        recordMissionEvent('boulder');
+        speakVocab('Big crunch!');
       }
     } else if (o.type === 'crater') {
       if (o.usedCooldown <= 0 && dist < 58 && truck.y > state.groundY - 38) {
@@ -581,6 +613,7 @@ export function update(dt) {
           life: 1.15,
           color: '#67e8f9'
         });
+        recordMissionEvent('crater');
       }
     } else if (o.type === 'ramp') {
       if (o.usedCooldown <= 0 && dist < 44 && truck.onGround && truck.vx > 90) {
@@ -640,6 +673,7 @@ export function update(dt) {
             life: 1.0,
             color: '#fde68a'
           });
+          speakVocab('Muddy splash!');
         }
       }
     } else if (o.type === 'carwash') {
@@ -672,6 +706,8 @@ export function update(dt) {
           life: 1.3,
           color: '#bae6fd'
         });
+        recordMissionEvent('carwash');
+        speakVocab('Squeaky clean!');
       }
     } else if (o.type === 'ice') {
       if (o.slideCooldown <= 0 && dist < o.w * 0.45 && truck.onGround && Math.abs(truck.vx) > 50) {
@@ -689,6 +725,7 @@ export function update(dt) {
           life: 1.0,
           color: '#7dd3fc'
         });
+        speakVocab('Slippery ice!');
       }
     }
   }
@@ -712,6 +749,11 @@ export function update(dt) {
         shape: 'star'
       });
       addStars(b.points || 5, b.x, b.y);
+      handleColorHit(b.colorId, b.x, b.y);
+      handleCountingHit(b.x, b.y);
+      handleLetterPop(b.letter, b.x, b.y);
+      handleShapePop(b.shapeId, b.x, b.y);
+      recordMissionEvent('balloon');
     }
   }
 

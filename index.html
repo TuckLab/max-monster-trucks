@@ -41,10 +41,16 @@
         <button type="button" id="soundBtn" class="pill-btn" aria-label="Toggle Sound" title="Toggle Sound">
           <span id="soundIcon">🔊</span>
         </button>
+        <button type="button" id="parentBtn" class="pill-btn parent-btn" aria-label="Parent Settings (Hold to Open)" title="Hold for Parent Settings">
+          <span class="hold-fill"></span>
+          <span class="parent-icon">⚙️</span>
+        </button>
       </div>
     </div>
 
-    <div class="game-title">Max's Monster Trucks</div>
+    <div id="gameTitle" class="game-title">Max's Monster Trucks</div>
+    <div id="eduBar" aria-live="polite"></div>
+    <div id="parentHint">Hold ⚙️ briefly for Parent Settings</div>
     <div id="welcome-banner">Tap anywhere, Max — or press the big buttons!</div>
 
     <div id="canvas-wrap">
@@ -78,11 +84,11 @@
       </button>
     </div>
 
-    <!-- Max's Truck Customizer Garage -->
+    <!-- Truck Customizer Garage -->
     <div id="garageBackdrop" class="garage-backdrop" role="dialog" aria-modal="true" aria-label="Max's Truck Garage">
       <div class="garage-card">
         <div class="garage-header">
-          <div class="garage-title">🎨 Max's Truck Garage</div>
+          <div id="garageTitle" class="garage-title">🎨 Max's Truck Garage</div>
           <button type="button" id="garageClose" class="garage-close" aria-label="Close Garage">✕</button>
         </div>
 
@@ -117,6 +123,49 @@
         </div>
 
         <button type="button" id="garageDone" class="garage-done">Let's Drive! 🏁</button>
+      </div>
+    </div>
+
+    <!-- Toddler-Proof Parent Settings Modal -->
+    <div id="parentBackdrop" class="garage-backdrop" role="dialog" aria-modal="true" aria-label="Parent Settings">
+      <div class="garage-card parent-card">
+        <div class="garage-header">
+          <div class="garage-title">⚙️ Parent Settings</div>
+          <button type="button" id="parentClose" class="garage-close" aria-label="Close Parent Settings">✕</button>
+        </div>
+
+        <div class="garage-section">
+          <div class="garage-label">Child's Name (Personalizes Game &amp; Spelling)</div>
+          <div class="name-input-row">
+            <input type="text" id="childNameInput" class="name-input" maxlength="16" placeholder="Max" autocomplete="off" />
+            <button type="button" id="copyShareBtn" class="share-link-btn" title="Copy personalized link for another parent">🔗 Share</button>
+          </div>
+        </div>
+
+        <div class="garage-section">
+          <div class="garage-label">Learning Mode (Zero-Fail!)</div>
+          <div id="learningModeGrid" class="mode-grid"></div>
+        </div>
+
+        <div class="garage-section">
+          <div class="garage-label">Extras</div>
+          <div class="toggle-row">
+            <div class="toggle-info">
+              <div class="toggle-title">🗣️ Friendly Voice</div>
+              <div class="toggle-sub">Reads numbers, colors, letters &amp; cheers</div>
+            </div>
+            <button type="button" id="voiceToggleBtn" class="toggle-pill on">ON</button>
+          </div>
+          <div class="toggle-row">
+            <div class="toggle-info">
+              <div class="toggle-title">🎯 Mini-Missions</div>
+              <div class="toggle-sub">Fun world goals with fireworks finale</div>
+            </div>
+            <button type="button" id="missionsToggleBtn" class="toggle-pill">OFF</button>
+          </div>
+        </div>
+
+        <button type="button" id="parentDone" class="garage-done">Save &amp; Play! 🏁</button>
       </div>
     </div>
   </div>

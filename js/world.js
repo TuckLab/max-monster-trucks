@@ -3,8 +3,6 @@
 // ============================================================
 
 import {
-  CAR_COLORS,
-  BALLOON_COLORS,
   GIFT_PALETTES,
   GIFT_TOYS_DEFAULT,
   GIFT_TOYS_SNOW,
@@ -13,6 +11,15 @@ import {
 } from './config.js';
 import { state, truck, getCurrentScene } from './state.js';
 import { playChimeSound, playGiftOpenSound } from './audio.js';
+import {
+  edu,
+  speak,
+  pickBalloonEduProps,
+  pickObstacleColor,
+  handleColorHit,
+  handleCountingHit,
+  recordMissionEvent
+} from './edu.js';
 
 export function addStars(n, worldX, worldY) {
   state.stars += n;
@@ -49,12 +56,28 @@ export function addStars(n, worldX, worldY) {
       x: truck.x,
       y: truck.y - 135 * truck.scale,
       vy: -55,
-      text: 'WAY TO GO MAX! 🎉',
+      text: 'WAY TO GO ' + edu.childName.toUpperCase() + '! 🎉',
       life: 1.5,
       color: '#fef08a'
     });
+    speak('Way to go, ' + edu.childName + '!', { priority: 'low' });
   }
 }
+
+edu.onCelebration = (x, y, text, bonusStars) => {
+  spawnConfetti(x, y, 36);
+  if (bonusStars) {
+    addStars(bonusStars, x, y + 18);
+  }
+  state.floatingTexts.push({
+    x,
+    y: y - 16,
+    vy: -56,
+    text,
+    life: 1.45,
+    color: '#fef08a'
+  });
+};
 
 export function initSky() {
   state.clouds = [];
@@ -230,6 +253,10 @@ export function openGiftBox(o) {
     life: 1.25,
     color: '#fef08a'
   });
+
+  handleColorHit(o.colorId, o.x, state.groundY - 55);
+  handleCountingHit(o.x, state.groundY - 55);
+  recordMissionEvent('gift');
 }
 
 export function summonSantaSleigh(forceNow = false) {
@@ -294,6 +321,7 @@ export function spawnObstacleAt(x, forcedType) {
   }
 
   if (type === 'car') {
+    const col = pickObstacleColor();
     state.obstacles.push({
       type: 'car',
       x,
@@ -301,7 +329,8 @@ export function spawnObstacleAt(x, forcedType) {
       h: 40,
       crushed: false,
       crushAnim: 0,
-      color: CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)]
+      color: col.hex,
+      colorId: col.id
     });
   } else if (type === 'ramp') {
     state.obstacles.push({
@@ -338,14 +367,16 @@ export function spawnObstacleAt(x, forcedType) {
       bounceAnim: 0
     });
   } else if (type === 'gift') {
+    const col = pickObstacleColor();
     const pal = GIFT_PALETTES[Math.floor(Math.random() * GIFT_PALETTES.length)];
     state.obstacles.push({
       type: 'gift',
       x,
       w: 62,
       h: 56,
-      boxColor: pal.box,
-      ribbonColor: pal.ribbon,
+      boxColor: col.hex,
+      colorId: col.id,
+      ribbonColor: col.id === 'yellow' ? '#ef4444' : pal.ribbon,
       opened: false,
       openAnim: 0,
       wobblePhase: Math.random() * Math.PI * 2
@@ -397,16 +428,20 @@ export function spawnObstacleAt(x, forcedType) {
     });
   }
 
-  // Spawn reachable mid-air AND high sky balloons (perfect for Blast Off & Space low-grav!)
+  // Spawn reachable mid-air AND high sky balloons with Educational properties!
   if (type !== 'carwash' && Math.random() < 0.85) {
     const count = Math.random() < 0.55 ? 2 : 1;
     for (let i = 0; i < count; i++) {
+      const eduProps = pickBalloonEduProps(i === 0);
       state.balloons.push({
         x: x + i * 50 - 15,
         baseY: state.groundY - 145 - Math.random() * 70,
         y: state.groundY - 165,
-        r: 22 + Math.random() * 6,
-        color: BALLOON_COLORS[Math.floor(Math.random() * BALLOON_COLORS.length)],
+        r: 23 + Math.random() * 6,
+        color: eduProps.colorHex,
+        colorId: eduProps.colorId,
+        letter: eduProps.letter,
+        shapeId: eduProps.shapeId,
         phase: Math.random() * Math.PI * 2,
         points: 5,
         isGolden: false,
@@ -414,17 +449,35 @@ export function spawnObstacleAt(x, forcedType) {
       });
     }
     if (Math.random() < 0.65) {
+      const eduProps = pickBalloonEduProps(false);
       state.balloons.push({
         x: x + 20,
         baseY: Math.max(95, state.groundY - 255 - Math.random() * 55),
         y: Math.max(95, state.groundY - 265),
         r: 27,
-        color: '#facc15',
+        color: edu.learningMode === 'colors' ? eduProps.colorHex : '#facc15',
+        colorId: edu.learningMode === 'colors' ? eduProps.colorId : 'yellow',
+        letter: eduProps.letter,
+        shapeId: eduProps.shapeId,
         phase: Math.random() * Math.PI * 2,
         points: 10,
         isGolden: true,
         popped: false
       });
+    }
+  }
+}
+
+export function refreshActiveBalloonsForEdu() {
+  for (let i = 0; i < state.balloons.length; i++) {
+    const b = state.balloons[i];
+    if (b.popped) continue;
+    const props = pickBalloonEduProps(i % 2 === 0);
+    b.letter = props.letter;
+    b.shapeId = props.shapeId;
+    if (edu.learningMode === 'colors' || !b.isGolden) {
+      b.color = props.colorHex;
+      b.colorId = props.colorId;
     }
   }
 }

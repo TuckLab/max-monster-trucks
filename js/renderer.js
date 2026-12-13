@@ -3,6 +3,7 @@
 // ============================================================
 
 import { state, truck, customTruck, getCurrentScene } from './state.js';
+import { edu, getActiveLetterTarget } from './edu.js';
 
 function drawStarShape(ctx, cx, cy, spikes, outerR, innerR) {
   let rot = (Math.PI / 2) * 3;
@@ -1677,13 +1678,72 @@ function drawObstacles(ctx, now) {
   }
 }
 
-function drawBalloons(ctx) {
+function drawBalloonShapeIcon(ctx, sx, sy, shapeId, r) {
+  ctx.fillStyle = 'rgba(255,255,255,0.92)';
+  ctx.strokeStyle = 'rgba(15,23,42,0.55)';
+  ctx.lineWidth = 2;
+  if (shapeId === 'circle') {
+    ctx.beginPath();
+    ctx.arc(sx, sy + 1, r * 0.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  } else if (shapeId === 'square') {
+    const s = r * 0.68;
+    ctx.beginPath();
+    ctx.roundRect(sx - s / 2, sy - s / 2 + 1, s, s, 3);
+    ctx.fill();
+    ctx.stroke();
+  } else if (shapeId === 'triangle') {
+    const s = r * 0.45;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy - s);
+    ctx.lineTo(sx + s, sy + s * 0.85);
+    ctx.lineTo(sx - s, sy + s * 0.85);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (shapeId === 'heart') {
+    const s = r * 0.4;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy + s * 0.9);
+    ctx.bezierCurveTo(sx - s * 1.4, sy + s * 0.1, sx - s * 1.1, sy - s * 0.95, sx, sy - s * 0.3);
+    ctx.bezierCurveTo(sx + s * 1.1, sy - s * 0.95, sx + s * 1.4, sy + s * 0.1, sx, sy + s * 0.9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else {
+    drawStarShape(ctx, sx, sy + 2, 5, r * 0.44, r * 0.2);
+    ctx.fill();
+    ctx.stroke();
+  }
+}
+
+function drawBalloons(ctx, now) {
   const { W, cameraX } = state;
+  const activeLetter = edu.learningMode === 'abcs' ? getActiveLetterTarget() : null;
+
   for (let i = 0; i < state.balloons.length; i++) {
     const b = state.balloons[i];
     if (b.popped) continue;
     const sx = b.x - cameraX;
     if (sx < -60 || sx > W + 60) continue;
+
+    // Gentle glowing highlight ring when balloon matches active Learning Mode target!
+    const isTarget =
+      (edu.learningMode === 'colors' && b.colorId === edu.targetColor?.id) ||
+      (edu.learningMode === 'abcs' && b.letter === activeLetter) ||
+      (edu.learningMode === 'shapes' && b.shapeId === edu.targetShape?.id);
+
+    if (isTarget) {
+      const pulse = 3 + Math.sin((now || 0) * 7 + b.phase) * 2.5;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.92)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.ellipse(sx, b.y, b.r * 0.9 + pulse + 4, b.r + pulse + 4, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     ctx.strokeStyle = 'rgba(255,255,255,0.75)';
     ctx.lineWidth = 2;
@@ -1697,17 +1757,32 @@ function drawBalloons(ctx) {
     ctx.ellipse(sx, b.y, b.r * 0.9, b.r, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.lineWidth = 2.5;
-    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)';
     ctx.stroke();
 
-    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.fillStyle = 'rgba(255,255,255,0.42)';
     ctx.beginPath();
     ctx.ellipse(sx - b.r * 0.3, b.y - b.r * 0.32, b.r * 0.22, b.r * 0.34, -0.4, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    drawStarShape(ctx, sx, b.y + 2, 5, b.r * 0.36, b.r * 0.16);
-    ctx.fill();
+    if (edu.learningMode === 'abcs' && b.letter) {
+      ctx.save();
+      ctx.font = '900 ' + Math.round(b.r * 1.15) + 'px ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#0f172a';
+      ctx.strokeText(b.letter, sx, b.y + 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(b.letter, sx, b.y + 2);
+      ctx.restore();
+    } else if (edu.learningMode === 'shapes' && b.shapeId) {
+      drawBalloonShapeIcon(ctx, sx, b.y, b.shapeId, b.r);
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      drawStarShape(ctx, sx, b.y + 2, 5, b.r * 0.36, b.r * 0.16);
+      ctx.fill();
+    }
   }
 }
 
@@ -2337,7 +2412,7 @@ export function render(ctx, now) {
   }
   drawBackground(ctx, now);
   drawObstacles(ctx, now);
-  drawBalloons(ctx);
+  drawBalloons(ctx, now);
   drawMonsterTruck(ctx, now);
   drawAmbientSnow(ctx);
   drawParticles(ctx);
