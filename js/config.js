@@ -1,0 +1,185 @@
+// ============================================================
+// TRUCK, CUSTOMIZER, HORN & WORLD SCENE DEFINITIONS
+// ============================================================
+
+export const TRUCKS = [
+  {
+    name: 'Blaze',
+    bodyMain: '#ef4444',
+    bodyDark: '#b91c1c',
+    bodyLight: '#fca5a5',
+    accent: '#facc15',
+    rimColor: '#fbbf24',
+    flameColors: ['#fde047', '#fb923c', '#ef4444'],
+    style: 'flame'
+  },
+  {
+    name: 'Chomp',
+    bodyMain: '#10b981',
+    bodyDark: '#047857',
+    bodyLight: '#6ee7b7',
+    accent: '#f97316',
+    rimColor: '#a3e635',
+    flameColors: ['#bef264', '#34d399', '#10b981'],
+    style: 'dino'
+  },
+  {
+    name: 'Splash',
+    bodyMain: '#0ea5e9',
+    bodyDark: '#0369a1',
+    bodyLight: '#7dd3fc',
+    accent: '#f43f5e',
+    rimColor: '#38bdf8',
+    flameColors: ['#bae6fd', '#38bdf8', '#818cf8'],
+    style: 'shark'
+  },
+  {
+    name: 'Sparkle',
+    bodyMain: '#f59e0b',
+    bodyDark: '#b45309',
+    bodyLight: '#fde68a',
+    accent: '#a855f7',
+    rimColor: '#f472b6',
+    flameColors: ['#fde047', '#f472b6', '#a855f7'],
+    style: 'star'
+  },
+  {
+    name: 'Astro',
+    bodyMain: '#8b5cf6',
+    bodyDark: '#5b21b6',
+    bodyLight: '#ddd6fe',
+    accent: '#22d3ee',
+    rimColor: 'rainbow',
+    flameColors: ['#22d3ee', '#a855f7', '#f472b6'],
+    style: 'rocket'
+  },
+  {
+    name: 'King Max',
+    bodyMain: '#ec4899',
+    bodyDark: '#9d174d',
+    bodyLight: '#fbcfe8',
+    accent: '#facc15',
+    rimColor: '#fde047',
+    flameColors: ['#fef08a', '#f472b6', '#fb7185'],
+    style: 'crown'
+  }
+];
+
+export const PAINT_COLORS = [
+  { main: '#ef4444', dark: '#b91c1c', accent: '#facc15' },
+  { main: '#10b981', dark: '#047857', accent: '#f97316' },
+  { main: '#0ea5e9', dark: '#0369a1', accent: '#f43f5e' },
+  { main: '#f59e0b', dark: '#b45309', accent: '#a855f7' },
+  { main: '#8b5cf6', dark: '#5b21b6', accent: '#22d3ee' },
+  { main: '#ec4899', dark: '#9d174d', accent: '#facc15' }
+];
+
+export const TOPPER_STYLES = [
+  { id: 'flame', icon: '🔥', label: 'Flames' },
+  { id: 'dino', icon: '🦖', label: 'Dino Spikes' },
+  { id: 'shark', icon: '🦈', label: 'Shark Fin' },
+  { id: 'star', icon: '⭐', label: 'Super Star' },
+  { id: 'rocket', icon: '🚀', label: 'Rocket Jet' },
+  { id: 'crown', icon: '👑', label: 'Royal Crown' },
+  { id: 'santa', icon: '🎅', label: 'Santa Hat' },
+  { id: 'reindeer', icon: '🦌', label: 'Reindeer Antlers' },
+  { id: 'plow', icon: '❄️', label: 'Snowplow' },
+  { id: 'siren', icon: '🚨', label: 'Siren Light' }
+];
+
+export const RIM_COLORS = [
+  { id: '#fbbf24', bg: '#fbbf24', icon: '' },
+  { id: '#a3e635', bg: '#a3e635', icon: '' },
+  { id: '#38bdf8', bg: '#38bdf8', icon: '' },
+  { id: '#f472b6', bg: '#f472b6', icon: '' },
+  { id: '#f8fafc', bg: '#f8fafc', icon: '' },
+  { id: 'rainbow', bg: 'conic-gradient(#ef4444, #facc15, #22c55e, #38bdf8, #a855f7, #ef4444)', icon: '🌈' }
+];
+
+export const EYE_STYLES = [
+  { id: 'normal', label: '👀 Cute' },
+  { id: 'shades', label: '😎 Cool' },
+  { id: 'stars', label: '🤩 Star' }
+];
+
+export const HORN_STYLES = [
+  { id: 'airhorn', label: '📯 Horn', callout: 'BEEP BEEP! 🎵', color: '#fef08a' },
+  { id: 'sleigh', label: '🔔 Jingle', callout: 'JINGLE BELLS! 🔔', color: '#fde047' },
+  { id: 'dino', label: '🦖 Roar', callout: 'RAWR! 🦖', color: '#86efac' },
+  { id: 'duck', label: '🦆 Quack', callout: 'QUACK QUACK! 🦆', color: '#fef08a' },
+  { id: 'boing', label: '🤪 Boing', callout: 'BOING! 🤪', color: '#f472b6' },
+  { id: 'siren', label: '🚨 Siren', callout: 'WEE-OO! 🚨', color: '#7dd3fc' }
+];
+
+export const SCENES = [
+  {
+    id: 'park',
+    name: 'Sunny Park',
+    icon: '☀️',
+    skyTop: '#38bdf8',
+    skyBottom: '#bae6fd',
+    hillFar: '#4ade80',
+    hillNear: '#22c55e',
+    groundTop: '#84cc16',
+    dirtMain: '#b45309',
+    dirtDark: '#78350f',
+    isNight: false,
+    isSnow: false
+  },
+  {
+    id: 'sunset',
+    name: 'Sunset Dirt',
+    icon: '🌅',
+    skyTop: '#f97316',
+    skyBottom: '#fde047',
+    hillFar: '#fb7185',
+    hillNear: '#e11d48',
+    groundTop: '#d97706',
+    dirtMain: '#92400e',
+    dirtDark: '#451a03',
+    isNight: false,
+    isSnow: false
+  },
+  {
+    id: 'night',
+    name: 'Night Stadium',
+    icon: '🌙',
+    skyTop: '#0f172a',
+    skyBottom: '#312e81',
+    hillFar: '#1e1b4b',
+    hillNear: '#334155',
+    groundTop: '#475569',
+    dirtMain: '#57534e',
+    dirtDark: '#292524',
+    isNight: true,
+    isSnow: false
+  },
+  {
+    id: 'snow',
+    name: 'Snowy Mountain',
+    icon: '❄️',
+    skyTop: '#0c4a6e',
+    skyBottom: '#7dd3fc',
+    hillFar: '#bae6fd',
+    hillNear: '#e0f2fe',
+    groundTop: '#f8fafc',
+    dirtMain: '#cbd5e1',
+    dirtDark: '#94a3b8',
+    isNight: false,
+    isSnow: true
+  }
+];
+
+export const CAR_COLORS = ['#ec4899', '#8b5cf6', '#06b6d4', '#f97316', '#eab308', '#3b82f6'];
+export const BALLOON_COLORS = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#a855f7', '#ec4899'];
+
+export const GIFT_PALETTES = [
+  { box: '#ef4444', ribbon: '#facc15' },
+  { box: '#16a34a', ribbon: '#ef4444' },
+  { box: '#3b82f6', ribbon: '#fef08a' },
+  { box: '#a855f7', ribbon: '#38bdf8' },
+  { box: '#ec4899', ribbon: '#fde047' }
+];
+
+export const GIFT_TOYS_DEFAULT = ['🦆', '🦖', '🎈', '⭐', '🍭', '🧸', '🚂', '🚀'];
+export const GIFT_TOYS_SNOW = ['⛄', '🎄', '🦌', '🍪', '🎁', '⭐', '🧸', '🔔'];
