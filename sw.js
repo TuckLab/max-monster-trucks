@@ -1,12 +1,14 @@
-const CACHE_NAME = 'max-monster-trucks-v12';
+const CACHE_NAME = 'max-monster-trucks-v13';
 const PRECACHE_URLS = [
   './',
   './index.html',
+  './privacy.html',
   './manifest.json',
   './css/styles.css',
   './js/config.js',
   './js/profiles.js',
   './js/rewards.js',
+  './js/store.js',
   './js/audio.js',
   './js/voice.js',
   './js/state.js',

@@ -1,9 +1,15 @@
 {
+  "id": "./",
   "name": "Max's Monster Trucks",
   "short_name": "Max Trucks",
+  "description": "Child-safe, ad-free monster truck sandbox & Montessori early-learning play studio for toddlers and preschoolers.",
+  "lang": "en-US",
+  "dir": "ltr",
+  "categories": ["education", "kids", "games"],
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "orientation": "any",
   "background_color": "#1e293b",
   "theme_color": "#1e293b",
   "icons": [

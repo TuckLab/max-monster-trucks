@@ -138,6 +138,12 @@ import {
 } from './stunt-mode.js';
 import { handleExtraWorldPointer } from './extra-worlds.js';
 import { createTrackBuilderController, launchCustomTrack } from './builder.js';
+import {
+  isSceneUnlocked,
+  isSceneWeekendBonus,
+  isFeatureUnlocked,
+  registerEntitlementListener
+} from './store.js';
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
@@ -286,12 +292,14 @@ const trackBuilder = createTrackBuilderController({
 
 if (trackBuilderBtn) {
   trackBuilderBtn.addEventListener('click', () => {
+    if (!isFeatureUnlocked('track_builder')) return;
     hideWelcome();
     trackBuilder.open();
   });
 }
 if (worldOpenBuilderBtn) {
   worldOpenBuilderBtn.addEventListener('click', () => {
+    if (!isFeatureUnlocked('track_builder')) return;
     closeWorldPicker();
     trackBuilder.open();
   });
@@ -429,7 +437,7 @@ function syncEverythingForActiveProfile() {
   applyChildNameToDOM(edu.childName);
   applyTruckScale();
   syncTopTruckButtons();
-  syncSceneButtonUI();
+  syncEntitlementGatedUI({ skipReseed: true });
   seedWorldForCurrentScene();
   refreshActiveBalloonsForEdu();
   if (edu.learningMode !== 'free') {
@@ -1469,15 +1477,15 @@ function buildGarageUI() {
 }
 
 // ------------------------------------------------------------
-// VISUAL WORLD PICKER MODAL
+// VISUAL WORLD PICKER MODAL & ZERO-PADLOCK ENTITLEMENTS
 // ------------------------------------------------------------
 function syncSceneButtonUI() {
   const sc = getCurrentScene();
   if (sceneIcon) sceneIcon.textContent = sc.icon;
   if (sceneBtn) sceneBtn.title = 'World: ' + sc.name;
   if (worldGrid) {
-    worldGrid.querySelectorAll('.world-tile').forEach((tile, idx) => {
-      tile.classList.toggle('selected', idx === state.sceneIndex);
+    worldGrid.querySelectorAll('.world-tile').forEach((tile) => {
+      tile.classList.toggle('selected', Number(tile.dataset.sceneIdx) === state.sceneIndex);
     });
   }
 }
@@ -1486,9 +1494,13 @@ function buildWorldPickerUI() {
   if (!worldGrid) return;
   worldGrid.innerHTML = '';
   SCENES.forEach((sc, idx) => {
+    // Zero-padlock toddler UX: simply omit unowned expansion worlds rather than teasing with locks/prices!
+    if (!isSceneUnlocked(sc.id)) return;
     const tile = document.createElement('button');
     tile.type = 'button';
     tile.className = 'world-tile';
+    tile.dataset.sceneIdx = String(idx);
+    tile.dataset.sceneId = sc.id;
     tile.style.background = 'linear-gradient(180deg, ' + sc.skyTop + ' 0%, ' + sc.skyBottom + ' 76%)';
     tile.setAttribute('aria-label', 'Play in ' + sc.name);
 
@@ -1509,6 +1521,13 @@ function buildWorldPickerUI() {
     tile.appendChild(icon);
     tile.appendChild(name);
 
+    if (isSceneWeekendBonus(sc.id)) {
+      const wkBadge = document.createElement('span');
+      wkBadge.className = 'world-tile-weekend-badge';
+      wkBadge.textContent = '🎁 Weekend Free!';
+      tile.appendChild(wkBadge);
+    }
+
     tile.addEventListener('click', () => {
       selectScene(idx);
       closeWorldPicker();
@@ -1518,10 +1537,37 @@ function buildWorldPickerUI() {
   syncSceneButtonUI();
 }
 
+function syncEntitlementGatedUI({ skipReseed = false } = {}) {
+  const builderUnlocked = isFeatureUnlocked('track_builder');
+  if (trackBuilderBtn) {
+    trackBuilderBtn.classList.toggle('hidden', !builderUnlocked);
+  }
+  if (worldOpenBuilderBtn) {
+    worldOpenBuilderBtn.classList.toggle('hidden', !builderUnlocked);
+  }
+  if (!builderUnlocked && trackBuilder.isOpen()) {
+    trackBuilder.close();
+  }
+
+  // Gracefully return to Sunny Park if active world is no longer entitled (e.g., weekend ended or preview reset)
+  const curScene = getCurrentScene();
+  if (!isSceneUnlocked(curScene.id)) {
+    state.sceneIndex = 0;
+    saveSceneIndex();
+    if (!skipReseed) {
+      seedWorldForCurrentScene();
+    }
+  }
+
+  buildWorldPickerUI();
+}
+
+registerEntitlementListener(() => syncEntitlementGatedUI());
+
 function openWorldPicker() {
   hideWelcome();
   ensureAudio();
-  syncSceneButtonUI();
+  buildWorldPickerUI();
   if (worldBackdrop) worldBackdrop.classList.add('open');
   syncModalOpenState();
   playPopSound(2);
@@ -1535,7 +1581,9 @@ function closeWorldPicker() {
 function selectScene(idx) {
   hideWelcome();
   ensureAudio();
-  state.sceneIndex = ((idx % SCENES.length) + SCENES.length) % SCENES.length;
+  const normalized = ((idx % SCENES.length) + SCENES.length) % SCENES.length;
+  if (!isSceneUnlocked(SCENES[normalized].id)) return;
+  state.sceneIndex = normalized;
   saveSceneIndex();
   const sc = getCurrentScene();
   syncSceneButtonUI();
@@ -2194,7 +2242,7 @@ function init() {
   resize();
   initSky();
   buildGarageUI();
-  buildWorldPickerUI();
+  syncEntitlementGatedUI({ skipReseed: true });
   buildParentModalUI();
   initParentControlsUI({
     onOpenParentSettings: openParentSettings,
@@ -2208,6 +2256,7 @@ function init() {
     onRenderEduHud: renderEduHud,
     onProfileChanged: syncEverythingForActiveProfile,
     onFamilyModesChanged: syncFamilyModesUI,
+    onEntitlementsChanged: () => syncEntitlementGatedUI(),
     onResize: resize
   });
   syncTopTruckButtons();

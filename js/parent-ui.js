@@ -2,6 +2,7 @@
 // PARENT UI CONTROLLER: ADULT GATE, SLEEPY TRUCK, WELCOME & PRESETS
 // ============================================================
 
+import { SCENES } from './config.js';
 import { customTruck } from './state.js';
 import {
   ensureAudio,
@@ -63,6 +64,16 @@ import {
   formatTurnClock
 } from './family-modes.js';
 import { cancelStuntRun } from './stunt-mode.js';
+import {
+  EXPANSION_PACKS,
+  getWeekendWorldInfo,
+  isPackOwned,
+  hasAllAccess,
+  getActiveBillingAdapter,
+  purchasePack,
+  restorePurchases,
+  resetPreviewEntitlements
+} from './store.js';
 
 let hooks = {
   onOpenParentSettings: null,
@@ -71,7 +82,8 @@ let hooks = {
   onHideWelcome: null,
   onRenderEduHud: null,
   onProfileChanged: null,
-  onFamilyModesChanged: null
+  onFamilyModesChanged: null,
+  onEntitlementsChanged: null
 };
 
 // DOM references
@@ -89,6 +101,13 @@ const coopToggleBtn = document.getElementById('coopToggleBtn');
 const passPlayRow = document.getElementById('passPlayRow');
 const passPlayStatusBadge = document.getElementById('passPlayStatusBadge');
 const passPlayHint = document.getElementById('passPlayHint');
+const shopStatusBadge = document.getElementById('shopStatusBadge');
+const weekendWorldBanner = document.getElementById('weekendWorldBanner');
+const parentShopGrid = document.getElementById('parentShopGrid');
+const shopFeedbackLine = document.getElementById('shopFeedbackLine');
+const restorePurchasesBtn = document.getElementById('restorePurchasesBtn');
+const resetDemoShopBtn = document.getElementById('resetDemoShopBtn');
+const shopAdapterNote = document.getElementById('shopAdapterNote');
 const weeklySnapshotTitle = document.getElementById('weeklySnapshotTitle');
 const weeklyStatsGrid = document.getElementById('weeklyStatsGrid');
 const resetStatsBtn = document.getElementById('resetStatsBtn');
@@ -400,6 +419,103 @@ export function syncParentPeaceUI() {
   syncShareButtonLabel(edu.childName);
   renderProfileManagerUI();
   renderWeeklySnapshot();
+  renderParentShopUI();
+}
+
+export function renderParentShopUI() {
+  if (!parentShopGrid) return;
+  const adapter = getActiveBillingAdapter();
+  const allAccess = hasAllAccess() || isPackOwned('pack_all_access');
+
+  if (shopStatusBadge) {
+    shopStatusBadge.textContent = allAccess ? '👑 All-Access Active' : 'Forever-Free Core';
+    shopStatusBadge.classList.toggle('all-access', allAccess);
+  }
+
+  if (weekendWorldBanner) {
+    const wk = getWeekendWorldInfo();
+    const wkScene = SCENES.find((s) => s.id === wk.sceneId);
+    const name = wkScene ? wkScene.icon + ' ' + wkScene.name : 'Bonus World';
+    if (allAccess) {
+      weekendWorldBanner.textContent = '✨ Thank you! Every world & Track Builder is unlocked forever.';
+    } else if (wk.isWeekend) {
+      weekendWorldBanner.textContent = '🎁 Free World of the Weekend LIVE: ' + name + ' is open for play!';
+    } else {
+      weekendWorldBanner.textContent = '🎁 Rotating Free World of the Weekend (Fri–Sun): ' + name;
+    }
+  }
+
+  parentShopGrid.innerHTML = '';
+  EXPANSION_PACKS.forEach((pack) => {
+    const owned = isPackOwned(pack.id);
+    const row = document.createElement('div');
+    row.className = 'shop-pack-row' + (pack.bestValue ? ' best-value' : '') + (owned ? ' owned' : '');
+    row.dataset.packId = pack.id;
+
+    const info = document.createElement('div');
+    info.className = 'shop-pack-info';
+
+    const title = document.createElement('div');
+    title.className = 'shop-pack-title';
+    title.innerHTML =
+      '<span>' +
+      pack.icon +
+      ' ' +
+      pack.title +
+      '</span>' +
+      (pack.bestValue ? '<span class="shop-best-tag">Best Value</span>' : '');
+
+    const desc = document.createElement('div');
+    desc.className = 'shop-pack-desc';
+    desc.textContent = pack.desc;
+
+    info.appendChild(title);
+    info.appendChild(desc);
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'shop-buy-btn' + (owned ? ' owned' : '');
+    btn.dataset.packId = pack.id;
+    btn.disabled = owned;
+    btn.textContent = owned ? '✓ Owned' : pack.priceDisplay;
+    btn.setAttribute('aria-label', owned ? pack.title + ' Owned' : 'Unlock ' + pack.title + ' for ' + pack.priceDisplay);
+
+    if (!owned) {
+      btn.addEventListener('click', async () => {
+        ensureAudio();
+        btn.disabled = true;
+        const res = await purchasePack(pack.id);
+        if (res && res.ok) {
+          playChimeSound();
+          if (shopFeedbackLine) {
+            shopFeedbackLine.textContent = '✅ Unlocked ' + pack.title + '! Ready in your child\'s world picker.';
+          }
+          renderParentShopUI();
+          if (typeof hooks.onEntitlementsChanged === 'function') hooks.onEntitlementsChanged();
+        } else {
+          btn.disabled = false;
+          playPopSound(0);
+          if (shopFeedbackLine) {
+            shopFeedbackLine.textContent = 'Purchase was not completed — nothing was charged.';
+          }
+        }
+      });
+    }
+
+    row.appendChild(info);
+    row.appendChild(btn);
+    parentShopGrid.appendChild(row);
+  });
+
+  if (resetDemoShopBtn) {
+    resetDemoShopBtn.classList.toggle('hidden', Boolean(adapter && adapter.isLiveStore));
+  }
+  if (shopAdapterNote) {
+    shopAdapterNote.textContent =
+      adapter && adapter.isLiveStore
+        ? 'Store billing: ' + adapter.label + ' · One-time purchases with Family Sharing.'
+        : 'Web Preview Mode: Tap any pack to test unlock locally (zero real charge). Native StoreKit 2 / Google Play Billing connects automatically.';
+  }
 }
 
 // ------------------------------------------------------------
@@ -795,6 +911,39 @@ export function initParentControlsUI(callbacks = {}) {
       resetWeeklyStats();
       playPopSound(1);
       renderWeeklySnapshot();
+    });
+  }
+
+  // Restore Purchases & Web Preview Reset (strictly inside Adult-Gated Parent Settings)
+  if (restorePurchasesBtn) {
+    restorePurchasesBtn.addEventListener('click', async () => {
+      ensureAudio();
+      const res = await restorePurchases();
+      playPopSound(2);
+      if (shopFeedbackLine) {
+        shopFeedbackLine.textContent =
+          res && res.ok
+            ? res.count > 0
+              ? '✅ Restored ' + res.count + ' unlocked pack(s)!'
+              : '✓ Checked purchases — Forever-Free Core is active.'
+            : 'Could not verify purchases right now.';
+      }
+      renderParentShopUI();
+      if (typeof hooks.onEntitlementsChanged === 'function') hooks.onEntitlementsChanged();
+    });
+  }
+
+  if (resetDemoShopBtn) {
+    resetDemoShopBtn.addEventListener('click', () => {
+      ensureAudio();
+      if (resetPreviewEntitlements()) {
+        playPopSound(1);
+        if (shopFeedbackLine) {
+          shopFeedbackLine.textContent = '↺ Preview entitlements reset to Forever-Free Core.';
+        }
+        renderParentShopUI();
+        if (typeof hooks.onEntitlementsChanged === 'function') hooks.onEntitlementsChanged();
+      }
     });
   }
 
