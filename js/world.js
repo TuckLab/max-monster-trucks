@@ -1,5 +1,5 @@
 // ============================================================
-// SPAWNING WORLD OBJECTS, PARTICLES, CELEBRATIONS & WINTER BUDDIES
+// SPAWNING WORLD OBJECTS, PARTICLES, CELEBRATIONS & WORLD BUDDIES
 // ============================================================
 
 import {
@@ -7,7 +7,9 @@ import {
   BALLOON_COLORS,
   GIFT_PALETTES,
   GIFT_TOYS_DEFAULT,
-  GIFT_TOYS_SNOW
+  GIFT_TOYS_SNOW,
+  GIFT_TOYS_SPACE,
+  GIFT_TOYS_JUNGLE
 } from './config.js';
 import { state, truck, getCurrentScene } from './state.js';
 import { playChimeSound, playGiftOpenSound } from './audio.js';
@@ -67,12 +69,13 @@ export function initSky() {
   }
 
   state.nightStars = [];
-  for (let i = 0; i < 45; i++) {
+  for (let i = 0; i < 55; i++) {
     state.nightStars.push({
       x: Math.random(),
-      y: Math.random() * 0.55,
-      r: 1.2 + Math.random() * 2.2,
-      phase: Math.random() * Math.PI * 2
+      y: Math.random() * 0.6,
+      r: 1.2 + Math.random() * 2.4,
+      phase: Math.random() * Math.PI * 2,
+      color: ['#ffffff', '#fef08a', '#bae6fd', '#f5d0fe'][i % 4]
     });
   }
 
@@ -87,6 +90,43 @@ export function initSky() {
       phase: Math.random() * Math.PI * 2
     });
   }
+
+  // Tappable colorful planets in Space Moon sky!
+  state.spacePlanets = [
+    {
+      name: 'Saturn',
+      xRatio: 0.22,
+      yRatio: 0.24,
+      r: 28,
+      color: '#fb923c',
+      stripe: '#fdba74',
+      hasRing: true,
+      ringColor: '#fde047',
+      spin: 0
+    },
+    {
+      name: 'Neptune',
+      xRatio: 0.52,
+      yRatio: 0.17,
+      r: 22,
+      color: '#38bdf8',
+      stripe: '#7dd3fc',
+      hasRing: false,
+      ringColor: null,
+      spin: 0
+    },
+    {
+      name: 'Cosmic Berry',
+      xRatio: 0.68,
+      yRatio: 0.31,
+      r: 18,
+      color: '#ec4899',
+      stripe: '#f9a8d4',
+      hasRing: true,
+      ringColor: '#67e8f9',
+      spin: 0
+    }
+  ];
 }
 
 export function spawnParticles(x, y, count, opts = {}) {
@@ -155,7 +195,17 @@ export function openGiftBox(o) {
   o.opened = true;
   o.openAnim = 0.01;
   const sc = getCurrentScene();
-  const toys = sc.isSnow ? GIFT_TOYS_SNOW : GIFT_TOYS_DEFAULT;
+  const toys =
+    sc.isSnow ? GIFT_TOYS_SNOW :
+    sc.isSpace ? GIFT_TOYS_SPACE :
+    sc.isJungle ? GIFT_TOYS_JUNGLE :
+    GIFT_TOYS_DEFAULT;
+
+  const callout =
+    sc.isSnow ? 'HO HO SURPRISE! 🎁' :
+    sc.isSpace ? 'SPACE TREASURE! 🛸' :
+    sc.isJungle ? 'BABY DINO HATCH! 🥚' :
+    'SURPRISE! 🎁';
 
   playGiftOpenSound();
   addStars(15, o.x, state.groundY - 65);
@@ -168,7 +218,7 @@ export function openGiftBox(o) {
     minR: 24,
     maxR: 32,
     life: 1.35,
-    gravity: 340,
+    gravity: sc.isSpace ? 190 : 340,
     shape: 'emoji',
     emojis: toys
   });
@@ -176,7 +226,7 @@ export function openGiftBox(o) {
     x: o.x,
     y: state.groundY - 95,
     vy: -65,
-    text: sc.isSnow ? 'HO HO SURPRISE! 🎁' : 'SURPRISE! 🎁',
+    text: callout,
     life: 1.25,
     color: '#fef08a'
   });
@@ -192,18 +242,45 @@ export function summonSantaSleigh(forceNow = false) {
   s.tapCooldown = 0;
 }
 
+export function summonUfo(forceNow = false) {
+  const u = state.ufo;
+  if (u.active && !forceNow) return;
+  u.active = true;
+  u.x = state.cameraX - 160;
+  u.y = Math.max(86, state.H * 0.22);
+  u.vx = 165;
+  u.tapCooldown = 0;
+  u.beamTimer = 0;
+}
+
+export function spawnComet() {
+  state.comets.push({
+    x: state.W * (0.65 + Math.random() * 0.35),
+    y: 25 + Math.random() * (state.groundY * 0.25),
+    vx: -(380 + Math.random() * 180),
+    vy: 110 + Math.random() * 80,
+    life: 1.2,
+    maxLife: 1.2
+  });
+}
+
 export function spawnObstacleAt(x, forcedType) {
   const sc = getCurrentScene();
   let type = forcedType;
 
   if (!type) {
-    // Guarantee a Bubble Car Wash soon when truck is muddy, or periodically for fun!
     const washThreshold = truck.mudLevel >= 0.35 ? 3 : 8;
     if (state.obstaclesSinceWash >= washThreshold) {
       type = 'carwash';
     } else if (sc.isSnow) {
       const snowPool = ['snowball', 'snowball', 'gift', 'gift', 'ice', 'ramp', 'trampoline', 'car'];
       type = snowPool[Math.floor(Math.random() * snowPool.length)];
+    } else if (sc.isSpace) {
+      const spacePool = ['meteor', 'meteor', 'crater', 'crater', 'gift', 'ramp', 'trampoline'];
+      type = spacePool[Math.floor(Math.random() * spacePool.length)];
+    } else if (sc.isJungle) {
+      const junglePool = ['boulder', 'boulder', 'mud', 'mud', 'gift', 'ramp', 'trampoline'];
+      type = junglePool[Math.floor(Math.random() * junglePool.length)];
     } else {
       const pool = ['car', 'car', 'ramp', 'mud', 'mud', 'trampoline', 'gift'];
       type = pool[Math.floor(Math.random() * pool.length)];
@@ -290,9 +367,37 @@ export function spawnObstacleAt(x, forcedType) {
       crushed: false,
       crushAnim: 0
     });
+  } else if (type === 'crater') {
+    state.obstacles.push({
+      type: 'crater',
+      x,
+      w: 132,
+      h: 22,
+      usedCooldown: 0,
+      pulseAnim: 0
+    });
+  } else if (type === 'meteor') {
+    state.obstacles.push({
+      type: 'meteor',
+      x,
+      w: 72,
+      h: 60,
+      crushed: false,
+      crushAnim: 0,
+      color: ['#a855f7', '#ec4899', '#38bdf8'][Math.floor(Math.random() * 3)]
+    });
+  } else if (type === 'boulder') {
+    state.obstacles.push({
+      type: 'boulder',
+      x,
+      w: 74,
+      h: 56,
+      crushed: false,
+      crushAnim: 0
+    });
   }
 
-  // Spawn reachable mid-air AND high sky balloons (perfect for Blast Off!)
+  // Spawn reachable mid-air AND high sky balloons (perfect for Blast Off & Space low-grav!)
   if (type !== 'carwash' && Math.random() < 0.85) {
     const count = Math.random() < 0.55 ? 2 : 1;
     for (let i = 0; i < count; i++) {
@@ -342,6 +447,52 @@ export function ensureWinterBuddiesAhead() {
   state.winterBuddies = state.winterBuddies.filter((b) => b.x > cutoff);
 }
 
+export function ensureSpaceBuddiesAhead() {
+  const kinds = ['alien', 'robot'];
+  while (state.nextSpaceBuddyX < state.cameraX + state.W + 500) {
+    const kind = kinds[Math.floor(Math.random() * kinds.length)];
+    state.spaceBuddies.push({
+      kind,
+      x: state.nextSpaceBuddyX,
+      hop: 0,
+      hopVel: 0,
+      wavePhase: Math.random() * Math.PI * 2,
+      happyTimer: 0
+    });
+    state.nextSpaceBuddyX += 330 + Math.random() * 210;
+  }
+  const cutoff = state.cameraX - 450;
+  state.spaceBuddies = state.spaceBuddies.filter((b) => b.x > cutoff);
+}
+
+export function ensureJungleAhead() {
+  while (state.nextJungleTreeX < state.cameraX + state.W + 500) {
+    state.jungleTrees.push({
+      x: state.nextJungleTreeX,
+      height: 118 + Math.random() * 42,
+      lean: (Math.random() - 0.5) * 28,
+      shake: 0,
+      phase: Math.random() * Math.PI * 2
+    });
+    state.nextJungleTreeX += 260 + Math.random() * 190;
+  }
+  const dinoKinds = ['bronto', 'trex', 'trike'];
+  while (state.nextJungleDinoX < state.cameraX + state.W + 550) {
+    state.jungleDinos.push({
+      kind: dinoKinds[Math.floor(Math.random() * dinoKinds.length)],
+      x: state.nextJungleDinoX,
+      hop: 0,
+      hopVel: 0,
+      happyTimer: 0,
+      phase: Math.random() * Math.PI * 2
+    });
+    state.nextJungleDinoX += 380 + Math.random() * 240;
+  }
+  const cutoff = state.cameraX - 480;
+  state.jungleTrees = state.jungleTrees.filter((t) => t.x > cutoff);
+  state.jungleDinos = state.jungleDinos.filter((d) => d.x > cutoff);
+}
+
 export function ensureWorldAhead() {
   while (state.nextSpawnX < state.cameraX + state.W + 450) {
     spawnObstacleAt(state.nextSpawnX);
@@ -351,14 +502,18 @@ export function ensureWorldAhead() {
   state.obstacles = state.obstacles.filter((o) => o.x > cutoff);
   state.balloons = state.balloons.filter((b) => !b.popped && b.x > cutoff);
 
-  if (getCurrentScene().isSnow) {
+  const sc = getCurrentScene();
+  if (sc.isSnow) {
     ensureWinterBuddiesAhead();
+  } else if (sc.isSpace) {
+    ensureSpaceBuddiesAhead();
+  } else if (sc.isJungle) {
+    ensureJungleAhead();
   }
 }
 
 export function seedWorldForCurrentScene() {
   const sc = getCurrentScene();
-  // Replace upcoming far-ahead obstacles so switching to Snowy Mountain immediately shows winter fun!
   const aheadCutoff = truck.x + 160;
   state.obstacles = state.obstacles.filter((o) => o.x <= aheadCutoff);
   state.nextSpawnX = Math.max(truck.x + 260, aheadCutoff + 100);
@@ -376,6 +531,34 @@ export function seedWorldForCurrentScene() {
     spawnObstacleAt(state.nextSpawnX, 'trampoline');
     state.nextSpawnX += 310;
     summonSantaSleigh(true);
+  } else if (sc.isSpace) {
+    state.spaceBuddies = [];
+    state.nextSpaceBuddyX = Math.max(220, truck.x + 130);
+    ensureSpaceBuddiesAhead();
+    spawnObstacleAt(state.nextSpawnX, 'crater');
+    state.nextSpawnX += 290;
+    spawnObstacleAt(state.nextSpawnX, 'meteor');
+    state.nextSpawnX += 290;
+    spawnObstacleAt(state.nextSpawnX, 'gift');
+    state.nextSpawnX += 300;
+    spawnObstacleAt(state.nextSpawnX, 'trampoline');
+    state.nextSpawnX += 310;
+    summonUfo(true);
+    spawnComet();
+  } else if (sc.isJungle) {
+    state.jungleTrees = [];
+    state.jungleDinos = [];
+    state.nextJungleTreeX = Math.max(200, truck.x + 110);
+    state.nextJungleDinoX = Math.max(280, truck.x + 230);
+    ensureJungleAhead();
+    spawnObstacleAt(state.nextSpawnX, 'boulder');
+    state.nextSpawnX += 280;
+    spawnObstacleAt(state.nextSpawnX, 'mud');
+    state.nextSpawnX += 290;
+    spawnObstacleAt(state.nextSpawnX, 'gift');
+    state.nextSpawnX += 290;
+    spawnObstacleAt(state.nextSpawnX, 'carwash');
+    state.nextSpawnX += 320;
   } else {
     spawnObstacleAt(state.nextSpawnX, 'car');
     state.nextSpawnX += 280;

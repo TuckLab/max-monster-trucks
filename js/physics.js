@@ -16,7 +16,10 @@ import {
   playSplashSound,
   playBubbleWashSound,
   playIceSlideSound,
-  playSleighBellsSound
+  playSleighBellsSound,
+  playUfoSound,
+  playCosmicBounceSound,
+  playDinoRoarSound
 } from './audio.js';
 import {
   addStars,
@@ -26,7 +29,9 @@ import {
   openGiftBox,
   spawnObstacleAt,
   ensureWorldAhead,
-  summonSantaSleigh
+  summonSantaSleigh,
+  summonUfo,
+  spawnComet
 } from './world.js';
 
 export function triggerDriveBurst() {
@@ -41,45 +46,57 @@ export function triggerDriveBurst() {
     maxAng: Math.PI * 1.15,
     minSpd: 70,
     maxSpd: 160,
-    colors: sc.isSnow ? ['#ffffff', '#e0f2fe', '#bae6fd'] : ['#d97706', '#92400e', '#fde68a'],
+    colors:
+      sc.isSnow ? ['#ffffff', '#e0f2fe', '#bae6fd'] :
+      sc.isSpace ? ['#c4b5fd', '#a78bfa', '#38bdf8'] :
+      ['#d97706', '#92400e', '#fde68a'],
     life: 0.5,
-    gravity: 300
+    gravity: sc.isSpace ? 120 : 300
   });
 }
 
-export function triggerJump(mega, isTrampoline = false) {
+export function triggerJump(mega, isTrampoline = false, isCosmic = false) {
   ensureAudio();
-  const boost = isTrampoline ? 760 : (mega ? 650 : 540);
-  truck.vy = -boost;
+  const sc = getCurrentScene();
+  // Low-gravity Space Moon gets gentler impulse so arcs soar smoothly in slow-mo!
+  const gravFactor = sc.isSpace ? 0.72 : 1.0;
+  const baseBoost = isCosmic ? 660 : (isTrampoline ? 760 : (mega ? 650 : 540));
+  truck.vy = -baseBoost * gravFactor;
   truck.onGround = false;
-  truck.vx = Math.max(truck.vx, isTrampoline ? 360 : (mega ? 390 : 250));
-  truck.angVel = isTrampoline ? -7.2 : (mega ? -6.4 : -5.4);
-  truck.happyTimer = isTrampoline ? 1.4 : 1.1;
+  truck.vx = Math.max(truck.vx, isTrampoline || isCosmic ? 350 : (mega ? 390 : 250));
+  truck.angVel = (isTrampoline ? -6.8 : (mega ? -5.8 : -4.8)) * (sc.isSpace ? 0.7 : 1);
+  truck.happyTimer = isTrampoline || isCosmic ? 1.5 : 1.1;
 
-  if (isTrampoline) {
+  if (isCosmic) {
+    playCosmicBounceSound();
+  } else if (isTrampoline) {
     playBoingSound();
   } else {
     playJumpSound();
   }
 
-  spawnParticles(truck.x, state.groundY - 8, isTrampoline ? 20 : 14, {
+  spawnParticles(truck.x, state.groundY - 8, isTrampoline || isCosmic ? 20 : 14, {
     minAng: -Math.PI,
     maxAng: 0,
     minSpd: 90,
     maxSpd: 280,
-    colors: isTrampoline ? ['#c084fc', '#38bdf8', '#facc15', '#ffffff'] : ['#38bdf8', '#facc15', '#ffffff'],
+    colors:
+      isCosmic ? ['#22d3ee', '#a855f7', '#fef08a', '#ffffff'] :
+      isTrampoline ? ['#c084fc', '#38bdf8', '#facc15', '#ffffff'] :
+      ['#38bdf8', '#facc15', '#ffffff'],
     life: 0.65,
-    gravity: 260,
+    gravity: sc.isSpace ? 110 : 260,
     shape: 'star'
   });
 }
 
 export function triggerBlastOff() {
   ensureAudio();
-  truck.vy = -820;
+  const sc = getCurrentScene();
+  truck.vy = sc.isSpace ? -590 : -820;
   truck.onGround = false;
   truck.vx = Math.max(truck.vx, 340);
-  truck.angVel = -7.8;
+  truck.angVel = sc.isSpace ? -5.4 : -7.8;
   truck.blastTimer = 0.85;
   truck.happyTimer = 1.6;
   state.screenShake = 8;
@@ -89,7 +106,7 @@ export function triggerBlastOff() {
     x: truck.x,
     y: truck.y - 100 * truck.scale,
     vy: -75,
-    text: 'BLAST OFF! 🚀',
+    text: sc.isSpace ? 'TO THE STARS! 🚀🪐' : 'BLAST OFF! 🚀',
     life: 1.1,
     color: '#f472b6'
   });
@@ -103,13 +120,14 @@ export function triggerBlastOff() {
     maxR: 14,
     colors: ['#fef08a', '#fb923c', '#f472b6', '#a855f7', '#38bdf8'],
     life: 0.75,
-    gravity: 160,
+    gravity: sc.isSpace ? 80 : 160,
     shape: 'star'
   });
 }
 
 export function triggerHonk() {
   ensureAudio();
+  const sc = getCurrentScene();
   const hornDef = HORN_STYLES.find((h) => h.id === customTruck.horn) || HORN_STYLES[0];
   truck.honkTimer = 0.55;
   truck.headlightFlash = 0.65;
@@ -117,8 +135,8 @@ export function triggerHonk() {
   truck.happyTimer = 0.8;
   playHonkSound(state.truckIndex, hornDef.id);
 
-  // In Snowy Mountain, honking also makes nearby winter buddies jump happily!
-  if (getCurrentScene().isSnow) {
+  // Honking wakes up nearby world buddies in Winter, Space, and Jungle!
+  if (sc.isSnow) {
     state.winterBuddies.forEach((b) => {
       if (Math.abs(b.x - truck.x) < 420) {
         b.hopVel = -240;
@@ -128,6 +146,23 @@ export function triggerHonk() {
     if (!state.santaSleigh.active && Math.random() < 0.45) {
       summonSantaSleigh();
     }
+  } else if (sc.isSpace) {
+    state.spaceBuddies.forEach((b) => {
+      if (Math.abs(b.x - truck.x) < 440) {
+        b.hopVel = -230;
+        b.happyTimer = 1.2;
+      }
+    });
+    if (!state.ufo.active && Math.random() < 0.45) {
+      summonUfo();
+    }
+  } else if (sc.isJungle) {
+    state.jungleDinos.forEach((d) => {
+      if (Math.abs(d.x - truck.x) < 440) {
+        d.hopVel = -240;
+        d.happyTimer = 1.2;
+      }
+    });
   }
 
   state.floatingTexts.push({
@@ -165,10 +200,13 @@ export function triggerSmashDrop() {
   ensureAudio();
   const sc = getCurrentScene();
   const dropX = truck.x + 175;
-  // In Snowy Mountain, drop snowballs or surprise presents for festive fun!
   let dropType = 'car';
   if (sc.isSnow) {
     dropType = Math.random() < 0.5 ? 'gift' : 'snowball';
+  } else if (sc.isSpace) {
+    dropType = Math.random() < 0.45 ? 'gift' : 'meteor';
+  } else if (sc.isJungle) {
+    dropType = Math.random() < 0.45 ? 'gift' : 'boulder';
   } else if (Math.random() < 0.28) {
     dropType = 'gift';
   }
@@ -195,7 +233,7 @@ export function triggerSmashDrop() {
     maxSpd: 200,
     colors: ['#c084fc', '#facc15', '#ffffff'],
     life: 0.55,
-    gravity: 220,
+    gravity: sc.isSpace ? 110 : 220,
     shape: 'star'
   });
 }
@@ -203,6 +241,7 @@ export function triggerSmashDrop() {
 export function update(dt) {
   const now = performance.now() / 1000;
   const sc = getCurrentScene();
+  const worldGravity = sc.gravity || 1280;
 
   // Horizontal drive
   if (input.holdingGo || input.holdingRight) {
@@ -284,7 +323,7 @@ export function update(dt) {
     truck.turboTimer <= 0 &&
     truck.iceSlideTimer <= 0
   ) {
-    const drag = sc.isSnow ? 0.34 : 0.18; // slightly glidey on snow!
+    const drag = sc.isSnow ? 0.34 : (sc.isSpace ? 0.4 : 0.18);
     truck.vx *= Math.pow(drag, dt);
     if (Math.abs(truck.vx) < 4) truck.vx = 0;
   }
@@ -307,17 +346,27 @@ export function update(dt) {
       maxSpd: 110,
       minR: 3,
       maxR: 7,
-      colors: sc.isSnow ? ['#ffffff', '#e0f2fe', '#bae6fd'] : ['#b45309', '#d97706', '#fde68a'],
+      colors:
+        sc.isSnow ? ['#ffffff', '#e0f2fe', '#bae6fd'] :
+        sc.isSpace ? ['#c4b5fd', '#94a3b8', '#38bdf8'] :
+        ['#b45309', '#d97706', '#fde68a'],
       life: 0.42,
-      gravity: 340
+      gravity: sc.isSpace ? 130 : 340
     });
   }
 
-  // Vertical gravity & landing
+  // Vertical gravity & landing (low-gravity floaty jumps in Space Moon!)
   if (!truck.onGround) {
-    truck.vy += 1280 * dt;
+    truck.vy += worldGravity * dt;
     truck.y += truck.vy * dt;
     truck.angle += truck.angVel * dt;
+
+    // Gentle ceiling cushion in low-gravity space so the truck stays happily in frame!
+    const minY = 92;
+    if (truck.y < minY) {
+      truck.y = minY;
+      if (truck.vy < 0) truck.vy *= -0.25;
+    }
 
     if (truck.y >= state.groundY) {
       truck.y = state.groundY;
@@ -335,9 +384,12 @@ export function update(dt) {
           maxAng: 0,
           minSpd: 60,
           maxSpd: 180,
-          colors: sc.isSnow ? ['#ffffff', '#bae6fd', '#facc15'] : ['#d97706', '#facc15', '#ffffff'],
+          colors:
+            sc.isSnow ? ['#ffffff', '#bae6fd', '#facc15'] :
+            sc.isSpace ? ['#c4b5fd', '#38bdf8', '#fef08a'] :
+            ['#d97706', '#facc15', '#ffffff'],
           life: 0.45,
-          gravity: 320
+          gravity: sc.isSpace ? 140 : 320
         });
       }
     }
@@ -390,6 +442,7 @@ export function update(dt) {
     if (o.splashCooldown > 0) o.splashCooldown -= dt;
     if (o.slideCooldown > 0) o.slideCooldown -= dt;
     if (o.bounceAnim > 0) o.bounceAnim = Math.max(0, o.bounceAnim - dt * 3.5);
+    if (o.pulseAnim > 0) o.pulseAnim = Math.max(0, o.pulseAnim - dt * 2.5);
     if (o.type === 'carwash') {
       o.spinPhase = (o.spinPhase || 0) + dt * 6;
     }
@@ -450,6 +503,85 @@ export function update(dt) {
           color: '#e0f2fe'
         });
       }
+    } else if (o.type === 'meteor') {
+      if (o.crushed && o.crushAnim < 1) {
+        o.crushAnim = Math.min(1, o.crushAnim + dt * 6);
+      }
+      if (!o.crushed && dist < truckHalfW + o.w * 0.4 && truck.y > state.groundY - 68) {
+        o.crushed = true;
+        truck.suspVel -= 190;
+        truck.happyTimer = 1.1;
+        state.screenShake = 7;
+        playCrushSound();
+        addStars(10, o.x, state.groundY - 62);
+        spawnParticles(o.x, state.groundY - 28, 24, {
+          minAng: -Math.PI,
+          maxAng: 0.1,
+          minSpd: 90,
+          maxSpd: 290,
+          minR: 5,
+          maxR: 12,
+          colors: [o.color, '#fef08a', '#38bdf8', '#ffffff'],
+          life: 0.9,
+          gravity: 150,
+          shape: 'star'
+        });
+        state.floatingTexts.push({
+          x: o.x,
+          y: state.groundY - 88,
+          vy: -62,
+          text: 'STARDUST! ✨',
+          life: 1.05,
+          color: '#f5d0fe'
+        });
+      }
+    } else if (o.type === 'boulder') {
+      if (o.crushed && o.crushAnim < 1) {
+        o.crushAnim = Math.min(1, o.crushAnim + dt * 6.5);
+      }
+      if (!o.crushed && dist < truckHalfW + o.w * 0.4 && truck.y > state.groundY - 66) {
+        o.crushed = true;
+        truck.suspVel -= 200;
+        truck.happyTimer = 1.0;
+        state.screenShake = 7;
+        playCrushSound();
+        addStars(10, o.x, state.groundY - 58);
+        spawnParticles(o.x, state.groundY - 26, 20, {
+          minAng: -Math.PI,
+          maxAng: 0,
+          minSpd: 100,
+          maxSpd: 280,
+          minR: 5,
+          maxR: 11,
+          colors: ['#94a3b8', '#64748b', '#4ade80', '#facc15'],
+          life: 0.78,
+          gravity: 390,
+          shape: 'rect'
+        });
+        state.floatingTexts.push({
+          x: o.x,
+          y: state.groundY - 86,
+          vy: -62,
+          text: 'CRUNCH! 🪨',
+          life: 1.0,
+          color: '#bbf7d0'
+        });
+      }
+    } else if (o.type === 'crater') {
+      if (o.usedCooldown <= 0 && dist < 58 && truck.y > state.groundY - 38) {
+        o.usedCooldown = 0.85;
+        o.pulseAnim = 1.0;
+        triggerJump(true, false, true);
+        addStars(10, o.x, state.groundY - 72);
+        state.floatingTexts.push({
+          x: o.x,
+          y: state.groundY - 100,
+          vy: -68,
+          text: 'MOON BOUNCE! 🌙',
+          life: 1.15,
+          color: '#67e8f9'
+        });
+      }
     } else if (o.type === 'ramp') {
       if (o.usedCooldown <= 0 && dist < 44 && truck.onGround && truck.vx > 90) {
         o.usedCooldown = 0.8;
@@ -466,7 +598,7 @@ export function update(dt) {
           x: o.x,
           y: state.groundY - 102,
           vy: -70,
-          text: 'BOING! 🤸',
+          text: sc.isJungle ? 'BOINGY SHROOM! 🍄' : 'BOING! 🤸',
           life: 1.05,
           color: '#e879f9'
         });
@@ -533,7 +665,10 @@ export function update(dt) {
           x: o.x,
           y: state.groundY - 128,
           vy: -60,
-          text: wasMuddy ? 'SQUEAKY CLEAN! ✨🫧' : 'BUBBLE WASH! 🫧✨',
+          text:
+            sc.isJungle
+              ? (wasMuddy ? 'WATERFALL CLEAN! 🌊✨' : 'WATERFALL SPLASH! 🌊🫧')
+              : (wasMuddy ? 'SQUEAKY CLEAN! ✨🫧' : 'BUBBLE WASH! 🫧✨'),
           life: 1.3,
           color: '#bae6fd'
         });
@@ -573,7 +708,7 @@ export function update(dt) {
         minSpd: 90,
         maxSpd: 280,
         life: 0.75,
-        gravity: 160,
+        gravity: sc.isSpace ? 90 : 160,
         shape: 'star'
       });
       addStars(b.points || 5, b.x, b.y);
@@ -587,7 +722,7 @@ export function update(dt) {
     if (c.puff > 0) c.puff = Math.max(0, c.puff - dt * 2.5);
   }
 
-  // Update Winter-specific elements (snowflakes, winter buddies, Santa sleigh)
+  // Winter-specific updates
   if (sc.isSnow) {
     for (let i = 0; i < state.snowflakes.length; i++) {
       const sf = state.snowflakes[i];
@@ -601,7 +736,6 @@ export function update(dt) {
       if (sf.x > state.W + 30) sf.x = -15;
     }
 
-    // Winter buddies bounce physics
     for (let i = 0; i < state.winterBuddies.length; i++) {
       const b = state.winterBuddies[i];
       if (b.happyTimer > 0) b.happyTimer = Math.max(0, b.happyTimer - dt);
@@ -615,7 +749,6 @@ export function update(dt) {
       }
     }
 
-    // Santa's Sleigh!
     const s = state.santaSleigh;
     if (s.tapCooldown > 0) s.tapCooldown -= dt;
     if (s.active) {
@@ -642,6 +775,79 @@ export function update(dt) {
       if (s.cooldown <= 0) {
         summonSantaSleigh();
         playSleighBellsSound();
+      }
+    }
+  }
+
+  // Space Moon-specific updates
+  if (sc.isSpace) {
+    for (let i = 0; i < state.spacePlanets.length; i++) {
+      const p = state.spacePlanets[i];
+      if (p.spin > 0) p.spin = Math.max(0, p.spin - dt * 1.5);
+    }
+
+    // Shooting comets
+    if (Math.random() < dt * 0.25) {
+      spawnComet();
+    }
+    for (let i = state.comets.length - 1; i >= 0; i--) {
+      const cm = state.comets[i];
+      cm.life -= dt;
+      cm.x += cm.vx * dt;
+      cm.y += cm.vy * dt;
+      if (cm.life <= 0) state.comets.splice(i, 1);
+    }
+
+    // Space buddies bounce physics (low gravity!)
+    for (let i = 0; i < state.spaceBuddies.length; i++) {
+      const b = state.spaceBuddies[i];
+      if (b.happyTimer > 0) b.happyTimer = Math.max(0, b.happyTimer - dt);
+      if (b.hop < 0 || b.hopVel !== 0) {
+        b.hopVel += 420 * dt;
+        b.hop += b.hopVel * dt;
+        if (b.hop >= 0) {
+          b.hop = 0;
+          b.hopVel = 0;
+        }
+      }
+    }
+
+    // Flying UFO!
+    const u = state.ufo;
+    if (u.tapCooldown > 0) u.tapCooldown -= dt;
+    if (u.beamTimer > 0) u.beamTimer = Math.max(0, u.beamTimer - dt);
+    if (u.active) {
+      u.x += (u.vx + Math.max(0, truck.vx * 0.4)) * dt;
+      u.y = Math.max(82, state.H * 0.22) + Math.sin(now * 3.8) * 18;
+      if (u.x > state.cameraX + state.W + 220) {
+        u.active = false;
+        u.cooldown = 10 + Math.random() * 8;
+      }
+    } else {
+      u.cooldown -= dt;
+      if (u.cooldown <= 0) {
+        summonUfo();
+        playUfoSound();
+      }
+    }
+  }
+
+  // Dino Jungle-specific updates
+  if (sc.isJungle) {
+    for (let i = 0; i < state.jungleTrees.length; i++) {
+      const t = state.jungleTrees[i];
+      if (t.shake > 0) t.shake = Math.max(0, t.shake - dt * 2.8);
+    }
+    for (let i = 0; i < state.jungleDinos.length; i++) {
+      const d = state.jungleDinos[i];
+      if (d.happyTimer > 0) d.happyTimer = Math.max(0, d.happyTimer - dt);
+      if (d.hop < 0 || d.hopVel !== 0) {
+        d.hopVel += 780 * dt;
+        d.hop += d.hopVel * dt;
+        if (d.hop >= 0) {
+          d.hop = 0;
+          d.hopVel = 0;
+        }
       }
     }
   }

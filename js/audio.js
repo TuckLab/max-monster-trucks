@@ -488,3 +488,97 @@ export function playChimeSound() {
     osc.stop(now + i * 0.06 + 0.24);
   });
 }
+
+export function playUfoSound() {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const lfo = ctx.createOscillator();
+  const lfoGain = ctx.createGain();
+  const gain = ctx.createGain();
+
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(520, now);
+  osc.frequency.exponentialRampToValueAtTime(920, now + 0.22);
+  osc.frequency.exponentialRampToValueAtTime(440, now + 0.52);
+
+  lfo.type = 'sine';
+  lfo.frequency.setValueAtTime(16, now);
+  lfoGain.gain.setValueAtTime(95, now);
+  lfo.connect(lfoGain);
+  lfoGain.connect(osc.frequency);
+
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.linearRampToValueAtTime(0.18, now + 0.04);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.56);
+
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(now);
+  lfo.start(now);
+  osc.stop(now + 0.58);
+  lfo.stop(now + 0.58);
+}
+
+export function playAlienSound() {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const freqs = [480, 760, 560, 980];
+  freqs.forEach((f, i) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    const t = now + i * 0.075;
+    osc.frequency.setValueAtTime(f, t);
+    osc.frequency.exponentialRampToValueAtTime(f * 1.35, t + 0.06);
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.linearRampToValueAtTime(0.16, t + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.08);
+  });
+}
+
+export function playCosmicBounceSound() {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(180, now);
+  osc.frequency.exponentialRampToValueAtTime(840, now + 0.28);
+  osc.frequency.exponentialRampToValueAtTime(620, now + 0.45);
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.linearRampToValueAtTime(0.22, now + 0.03);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + 0.5);
+}
+
+export function playCoconutSound() {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  [0, 0.14].forEach((offset, idx) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    const base = idx === 0 ? 320 : 255;
+    osc.frequency.setValueAtTime(base, now + offset);
+    osc.frequency.exponentialRampToValueAtTime(base * 0.55, now + offset + 0.09);
+    gain.gain.setValueAtTime(0.001, now + offset);
+    gain.gain.linearRampToValueAtTime(0.24, now + offset + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.11);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now + offset);
+    osc.stop(now + offset + 0.12);
+  });
+}

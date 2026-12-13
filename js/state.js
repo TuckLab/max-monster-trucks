@@ -71,7 +71,7 @@ export const state = {
   screenShake: 0,
   sunSpin: 0,
 
-  obstacles: [],      // car, ramp, mud, carwash, trampoline, gift, ice, snowball
+  obstacles: [],      // car, ramp, mud, carwash, trampoline, gift, ice, snowball, crater, meteor, boulder
   balloons: [],
   particles: [],
   floatingTexts: [],
@@ -88,8 +88,29 @@ export const state = {
     tapCooldown: 0
   },
 
+  // Step 2: Space Moon entities
+  spacePlanets: [],   // tappable planets in space sky
+  comets: [],         // shooting comets streaking across space sky
+  spaceBuddies: [],   // alien, robot roadside buddies
+  ufo: {
+    active: false,
+    x: -200,
+    y: 110,
+    vx: 150,
+    cooldown: 4,
+    tapCooldown: 0,
+    beamTimer: 0
+  },
+
+  // Step 2: Dino Jungle entities
+  jungleTrees: [],    // tappable palm trees with falling coconuts
+  jungleDinos: [],    // tappable bronto, trex, trike roadside dinos
+
   nextSpawnX: 550,
   nextBuddyX: 320,
+  nextSpaceBuddyX: 300,
+  nextJungleTreeX: 280,
+  nextJungleDinoX: 420,
   obstaclesSinceWash: 0,
 
   // Hook injected by main.js to sync star/best HUD badges

@@ -23,7 +23,11 @@ import {
   playBoingSound,
   playBubbleWashSound,
   playSleighBellsSound,
-  playDinoRoarSound
+  playDinoRoarSound,
+  playUfoSound,
+  playAlienSound,
+  playCosmicBounceSound,
+  playCoconutSound
 } from './audio.js';
 import {
   addStars,
@@ -34,7 +38,9 @@ import {
   openGiftBox,
   spawnObstacleAt,
   seedWorldForCurrentScene,
-  summonSantaSleigh
+  summonSantaSleigh,
+  summonUfo,
+  spawnComet
 } from './world.js';
 import {
   triggerDriveBurst,
@@ -281,6 +287,10 @@ function cycleScene() {
 
   if (sc.isSnow) {
     playSleighBellsSound();
+  } else if (sc.isSpace) {
+    playUfoSound();
+  } else if (sc.isJungle) {
+    playDinoRoarSound();
   } else {
     playPopSound(2);
   }
@@ -337,7 +347,7 @@ function handleCanvasPointer(clientX, clientY) {
         minSpd: 90,
         maxSpd: 260,
         life: 0.65,
-        gravity: 160,
+        gravity: sc.isSpace ? 90 : 160,
         shape: 'star'
       });
       addStars(b.points || 5, b.x, b.y);
@@ -345,7 +355,7 @@ function handleCanvasPointer(clientX, clientY) {
     }
   }
 
-  // 2. Check Santa's Sleigh in Snowy Mountain!
+  // 2a. Check Santa's Sleigh in Snowy Mountain!
   if (sc.isSnow && state.santaSleigh.active) {
     const s = state.santaSleigh;
     const ssx = s.x - state.cameraX;
@@ -362,13 +372,59 @@ function handleCanvasPointer(clientX, clientY) {
         life: 1.2,
         color: '#fef08a'
       });
-      // Santa drops a surprise Gift Box onto the snowy track!
       spawnObstacleAt(Math.max(truck.x + 150, s.x + 40), 'gift');
       return;
     }
   }
 
-  // 3. Check sun / moon / Christmas star in top-right sky
+  // 2b. Check Flying UFO in Space Moon!
+  if (sc.isSpace && state.ufo.active) {
+    const u = state.ufo;
+    const usx = u.x - state.cameraX;
+    if (Math.hypot(sx - usx, sy - u.y) < 68 && u.tapCooldown <= 0) {
+      u.tapCooldown = 0.6;
+      u.beamTimer = 1.1;
+      playUfoSound();
+      spawnConfetti(u.x, u.y + 10, 20);
+      addStars(15, u.x, u.y + 24);
+      state.floatingTexts.push({
+        x: u.x,
+        y: u.y - 28,
+        vy: -55,
+        text: 'ZAP! 🛸✨',
+        life: 1.2,
+        color: '#67e8f9'
+      });
+      spawnObstacleAt(Math.max(truck.x + 160, u.x + 30), 'gift');
+      return;
+    }
+  }
+
+  // 2c. Check tappable colorful Planets in Space Moon!
+  if (sc.isSpace) {
+    for (let i = 0; i < state.spacePlanets.length; i++) {
+      const p = state.spacePlanets[i];
+      const px = state.W * p.xRatio;
+      const py = Math.max(76, state.groundY * p.yRatio);
+      if (Math.hypot(sx - px, sy - py) < p.r + 24) {
+        p.spin = 1.0;
+        playChimeSound();
+        spawnComet();
+        spawnParticles(state.cameraX + px, py, 16, {
+          colors: [p.color, '#fef08a', '#ffffff', '#67e8f9'],
+          minSpd: 75,
+          maxSpd: 210,
+          life: 0.75,
+          gravity: 30,
+          shape: 'star'
+        });
+        addStars(5, state.cameraX + px, py);
+        return;
+      }
+    }
+  }
+
+  // 3. Check sun / moon / Christmas star / Planet Earth in top-right sky
   const sunX = state.W * 0.84;
   const sunY = Math.max(85, state.H * 0.19);
   if (Math.hypot(sx - sunX, sy - sunY) < 55) {
@@ -376,11 +432,16 @@ function handleCanvasPointer(clientX, clientY) {
     if (sc.isSnow) {
       playSleighBellsSound();
       summonSantaSleigh();
+    } else if (sc.isSpace) {
+      playCosmicBounceSound();
+      spawnComet();
+      spawnComet();
+      summonUfo();
     } else {
       playChimeSound();
     }
     spawnParticles(state.cameraX + sunX, sunY, 16, {
-      colors: ['#fef08a', '#facc15', '#ffffff'],
+      colors: sc.isSpace ? ['#38bdf8', '#4ade80', '#fef08a', '#ffffff'] : ['#fef08a', '#facc15', '#ffffff'],
       minSpd: 80,
       maxSpd: 220,
       life: 0.7,
@@ -391,33 +452,35 @@ function handleCanvasPointer(clientX, clientY) {
   }
 
   // 4. Check clouds (snow in Snowy Mountain, rain otherwise — and rain helps rinse mud!)
-  for (let i = 0; i < state.clouds.length; i++) {
-    const c = state.clouds[i];
-    const cx = ((c.x - state.cameraX * 0.18) % (state.W + 240) + (state.W + 240)) % (state.W + 240) - 120;
-    if (Math.hypot(sx - cx, sy - c.y) < 55 * c.scale) {
-      c.puff = 1.0;
-      playPopSound(3);
-      spawnParticles(state.cameraX + cx, c.y + 15, sc.isSnow ? 16 : 12, {
-        minAng: Math.PI * 0.2,
-        maxAng: Math.PI * 0.8,
-        minSpd: sc.isSnow ? 35 : 60,
-        maxSpd: sc.isSnow ? 95 : 140,
-        minR: sc.isSnow ? 4 : 4,
-        maxR: sc.isSnow ? 8 : 7,
-        colors: sc.isSnow ? ['#ffffff', '#e0f2fe', '#bae6fd'] : ['#bae6fd', '#38bdf8', '#facc15'],
-        life: sc.isSnow ? 1.1 : 0.75,
-        gravity: sc.isSnow ? 95 : 220,
-        shape: 'circle'
-      });
-      if (!sc.isSnow && truck.mudLevel > 0) {
-        truck.mudLevel = Math.max(0, truck.mudLevel - 0.25);
-        spawnSoapBubbles(truck.x, truck.y - 55 * truck.scale, 5);
+  if (!sc.isSpace) {
+    for (let i = 0; i < state.clouds.length; i++) {
+      const c = state.clouds[i];
+      const cx = ((c.x - state.cameraX * 0.18) % (state.W + 240) + (state.W + 240)) % (state.W + 240) - 120;
+      if (Math.hypot(sx - cx, sy - c.y) < 55 * c.scale) {
+        c.puff = 1.0;
+        playPopSound(3);
+        spawnParticles(state.cameraX + cx, c.y + 15, sc.isSnow ? 16 : 12, {
+          minAng: Math.PI * 0.2,
+          maxAng: Math.PI * 0.8,
+          minSpd: sc.isSnow ? 35 : 60,
+          maxSpd: sc.isSnow ? 95 : 140,
+          minR: 4,
+          maxR: sc.isSnow ? 8 : 7,
+          colors: sc.isSnow ? ['#ffffff', '#e0f2fe', '#bae6fd'] : ['#bae6fd', '#38bdf8', '#facc15'],
+          life: sc.isSnow ? 1.1 : 0.75,
+          gravity: sc.isSnow ? 95 : 220,
+          shape: 'circle'
+        });
+        if (!sc.isSnow && truck.mudLevel > 0) {
+          truck.mudLevel = Math.max(0, truck.mudLevel - 0.25);
+          spawnSoapBubbles(truck.x, truck.y - 55 * truck.scale, 5);
+        }
+        return;
       }
-      return;
     }
   }
 
-  // 5. Check tappable track toys (Gift Boxes, Bubble Car Wash, Trampoline)
+  // 5. Check tappable track toys (Gift Boxes, Bubble Car Wash, Trampoline, Moon Crater)
   for (let i = 0; i < state.obstacles.length; i++) {
     const o = state.obstacles[i];
     if (o.type === 'gift' && !o.opened) {
@@ -443,10 +506,23 @@ function handleCanvasPointer(clientX, clientY) {
         });
         return;
       }
+    } else if (o.type === 'crater') {
+      if (Math.abs(wx - o.x) < 68 && Math.abs(sy - state.groundY) < 34) {
+        o.pulseAnim = 1.0;
+        playCosmicBounceSound();
+        spawnParticles(o.x, state.groundY - 12, 14, {
+          minAng: -Math.PI * 0.85,
+          maxAng: -Math.PI * 0.15,
+          colors: ['#22d3ee', '#a855f7', '#fef08a'],
+          gravity: 80,
+          shape: 'star'
+        });
+        return;
+      }
     }
   }
 
-  // 6. Check tappable Winter Buddies (Snowman, Yeti, Polar Bear) in Snowy Mountain!
+  // 6a. Check tappable Winter Buddies in Snowy Mountain
   if (sc.isSnow) {
     for (let i = 0; i < state.winterBuddies.length; i++) {
       const b = state.winterBuddies[i];
@@ -479,6 +555,112 @@ function handleCanvasPointer(clientX, clientY) {
           color: '#fef08a'
         });
         addStars(5, b.x, state.groundY - 72);
+        return;
+      }
+    }
+  }
+
+  // 6b. Check tappable Space Buddies (Alien & Space Robot) in Space Moon!
+  if (sc.isSpace) {
+    for (let i = 0; i < state.spaceBuddies.length; i++) {
+      const b = state.spaceBuddies[i];
+      const bsx = b.x - state.cameraX;
+      if (Math.hypot(sx - bsx, sy - (state.groundY - 46)) < 54) {
+        b.hopVel = -260;
+        b.happyTimer = 1.5;
+        playAlienSound();
+        const label = b.kind === 'alien' ? 'HI ALIEN! 👽' : 'BEEP BOOP! 🤖';
+        spawnParticles(b.x, state.groundY - 52, 16, {
+          colors: ['#4ade80', '#22d3ee', '#facc15', '#f472b6'],
+          minSpd: 70,
+          maxSpd: 210,
+          life: 0.85,
+          gravity: 80,
+          shape: 'star'
+        });
+        state.floatingTexts.push({
+          x: b.x,
+          y: state.groundY - 96,
+          vy: -55,
+          text: label,
+          life: 1.1,
+          color: '#67e8f9'
+        });
+        addStars(5, b.x, state.groundY - 72);
+        return;
+      }
+    }
+  }
+
+  // 6c. Check tappable Jungle Dinosaurs & Palm Trees in Dino Jungle!
+  if (sc.isJungle) {
+    for (let i = 0; i < state.jungleDinos.length; i++) {
+      const d = state.jungleDinos[i];
+      const dsx = d.x - state.cameraX;
+      if (Math.hypot(sx - dsx, sy - (state.groundY - 54)) < 66) {
+        d.hopVel = -330;
+        d.happyTimer = 1.4;
+        playDinoRoarSound();
+        const label =
+          d.kind === 'bronto' ? 'ROAR! 🦕' :
+          d.kind === 'trex' ? 'CHOMP! 🦖' : 'HI DINO! 🦕';
+        spawnParticles(d.x, state.groundY - 58, 16, {
+          colors: ['#4ade80', '#facc15', '#f97316', '#ffffff'],
+          minSpd: 80,
+          maxSpd: 220,
+          life: 0.8,
+          gravity: 190,
+          shape: 'star'
+        });
+        state.floatingTexts.push({
+          x: d.x,
+          y: state.groundY - 108,
+          vy: -58,
+          text: label,
+          life: 1.05,
+          color: '#fef08a'
+        });
+        addStars(5, d.x, state.groundY - 82);
+        return;
+      }
+    }
+
+    for (let i = 0; i < state.jungleTrees.length; i++) {
+      const t = state.jungleTrees[i];
+      const tsx = t.x + t.lean - state.cameraX;
+      const tsy = state.groundY - t.height;
+      if (Math.hypot(sx - tsx, sy - tsy) < 62) {
+        t.shake = 1.0;
+        playCoconutSound();
+        spawnParticles(t.x + t.lean, tsy + 14, 3, {
+          minAng: Math.PI * 0.2,
+          maxAng: Math.PI * 0.8,
+          minSpd: 60,
+          maxSpd: 140,
+          minR: 22,
+          maxR: 28,
+          life: 1.15,
+          gravity: 420,
+          shape: 'emoji',
+          emojis: ['🥥', '🥥', '🍌']
+        });
+        spawnParticles(t.x + t.lean, tsy, 10, {
+          colors: ['#22c55e', '#4ade80', '#facc15'],
+          minSpd: 60,
+          maxSpd: 180,
+          life: 0.7,
+          gravity: 220,
+          shape: 'rect'
+        });
+        state.floatingTexts.push({
+          x: t.x + t.lean,
+          y: tsy - 26,
+          vy: -55,
+          text: 'COCONUT! 🥥',
+          life: 1.0,
+          color: '#fef08a'
+        });
+        addStars(5, t.x + t.lean, tsy);
         return;
       }
     }

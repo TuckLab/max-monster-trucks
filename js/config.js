@@ -84,7 +84,9 @@ export const TOPPER_STYLES = [
   { id: 'santa', icon: '🎅', label: 'Santa Hat' },
   { id: 'reindeer', icon: '🦌', label: 'Reindeer Antlers' },
   { id: 'plow', icon: '❄️', label: 'Snowplow' },
-  { id: 'siren', icon: '🚨', label: 'Siren Light' }
+  { id: 'siren', icon: '🚨', label: 'Siren Light' },
+  { id: 'astronaut', icon: '🛸', label: 'Space Dome' },
+  { id: 'jungle', icon: '🌴', label: 'Safari Hat' }
 ];
 
 export const RIM_COLORS = [
@@ -124,7 +126,10 @@ export const SCENES = [
     dirtMain: '#b45309',
     dirtDark: '#78350f',
     isNight: false,
-    isSnow: false
+    isSnow: false,
+    isSpace: false,
+    isJungle: false,
+    gravity: 1280
   },
   {
     id: 'sunset',
@@ -138,7 +143,10 @@ export const SCENES = [
     dirtMain: '#92400e',
     dirtDark: '#451a03',
     isNight: false,
-    isSnow: false
+    isSnow: false,
+    isSpace: false,
+    isJungle: false,
+    gravity: 1280
   },
   {
     id: 'night',
@@ -152,7 +160,10 @@ export const SCENES = [
     dirtMain: '#57534e',
     dirtDark: '#292524',
     isNight: true,
-    isSnow: false
+    isSnow: false,
+    isSpace: false,
+    isJungle: false,
+    gravity: 1280
   },
   {
     id: 'snow',
@@ -166,7 +177,44 @@ export const SCENES = [
     dirtMain: '#cbd5e1',
     dirtDark: '#94a3b8',
     isNight: false,
-    isSnow: true
+    isSnow: true,
+    isSpace: false,
+    isJungle: false,
+    gravity: 1280
+  },
+  {
+    id: 'space',
+    name: 'Space Moon',
+    icon: '🪐',
+    skyTop: '#020617',
+    skyBottom: '#2e1065',
+    hillFar: '#4c1d95',
+    hillNear: '#6d28d9',
+    groundTop: '#c4b5fd',
+    dirtMain: '#64748b',
+    dirtDark: '#475569',
+    isNight: true,
+    isSnow: false,
+    isSpace: true,
+    isJungle: false,
+    gravity: 610
+  },
+  {
+    id: 'jungle',
+    name: 'Dino Jungle',
+    icon: '🌴',
+    skyTop: '#0284c7',
+    skyBottom: '#a7f3d0',
+    hillFar: '#15803d',
+    hillNear: '#16a34a',
+    groundTop: '#65a30d',
+    dirtMain: '#92400e',
+    dirtDark: '#713f12',
+    isNight: false,
+    isSnow: false,
+    isSpace: false,
+    isJungle: true,
+    gravity: 1280
   }
 ];
 
@@ -183,3 +231,5 @@ export const GIFT_PALETTES = [
 
 export const GIFT_TOYS_DEFAULT = ['🦆', '🦖', '🎈', '⭐', '🍭', '🧸', '🚂', '🚀'];
 export const GIFT_TOYS_SNOW = ['⛄', '🎄', '🦌', '🍪', '🎁', '⭐', '🧸', '🔔'];
+export const GIFT_TOYS_SPACE = ['👽', '🛸', '🚀', '🪐', '⭐', '☄️', '🤖', '🌙'];
+export const GIFT_TOYS_JUNGLE = ['🦖', '🦕', '🥥', '🍌', '🦜', '🐒', '🦋', '🌺'];
