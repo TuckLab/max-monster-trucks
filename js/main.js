@@ -117,6 +117,22 @@ import {
   recordRewardEvent
 } from './rewards.js';
 import { createStickerBookController } from './stickers.js';
+import {
+  familyModes,
+  isStuntModeAvailable,
+  isPassPlayActive,
+  setCoopAutoCruise,
+  triggerTurnHandoff,
+  confirmTurnHandoff,
+  formatTurnClock
+} from './family-modes.js';
+import {
+  stuntState,
+  startStuntRun,
+  finishStuntRun,
+  cancelStuntRun,
+  getActiveProfileStuntBest
+} from './stunt-mode.js';
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
@@ -125,6 +141,29 @@ const wrap = document.getElementById('canvas-wrap');
 const gameTitleEl = document.getElementById('gameTitle');
 const garageTitleEl = document.getElementById('garageTitle');
 const eduBarEl = document.getElementById('eduBar');
+const stuntHudBar = document.getElementById('stuntHudBar');
+const passPlayBar = document.getElementById('passPlayBar');
+const coopBackBtn = document.getElementById('coopBackBtn');
+const coopAutoBtn = document.getElementById('coopAutoBtn');
+const coopGoBtn = document.getElementById('coopGoBtn');
+const coopJumpBtn = document.getElementById('coopJumpBtn');
+
+const stuntFinishBackdrop = document.getElementById('stuntFinishBackdrop');
+const stuntFinishClose = document.getElementById('stuntFinishClose');
+const stuntBestBanner = document.getElementById('stuntBestBanner');
+const stuntStatsGrid = document.getElementById('stuntStatsGrid');
+const stuntReplayBtn = document.getElementById('stuntReplayBtn');
+const stuntDoneBtn = document.getElementById('stuntDoneBtn');
+
+const turnHandoffBackdrop = document.getElementById('turnHandoffBackdrop');
+const turnFromAvatar = document.getElementById('turnFromAvatar');
+const turnFromName = document.getElementById('turnFromName');
+const turnNextAvatar = document.getElementById('turnNextAvatar');
+const turnNextName = document.getElementById('turnNextName');
+const turnHandoffTitle = document.getElementById('turnHandoffTitle');
+const turnHandoffSub = document.getElementById('turnHandoffSub');
+const turnReadyBtn = document.getElementById('turnReadyBtn');
+
 const parentBtn = document.getElementById('parentBtn');
 const parentHintEl = document.getElementById('parentHint');
 const parentBackdrop = document.getElementById('parentBackdrop');
@@ -224,6 +263,8 @@ function syncModalOpenState() {
     (parentBackdrop && parentBackdrop.classList.contains('open')) ||
     (worldBackdrop && worldBackdrop.classList.contains('open')) ||
     (profilePickerBackdrop && profilePickerBackdrop.classList.contains('open')) ||
+    (stuntFinishBackdrop && stuntFinishBackdrop.classList.contains('open')) ||
+    (turnHandoffBackdrop && turnHandoffBackdrop.classList.contains('open')) ||
     stickerBook.isOpen() ||
     isAnyParentFlowModalOpen()
   );
@@ -359,10 +400,216 @@ function syncEverythingForActiveProfile() {
   renderEduHud();
   syncStickerBadgeUI();
   syncProfileQuickUI();
+  syncFamilyModesUI();
   stickerBook.refresh();
   starCountEl.textContent = String(state.stars);
   bestCountEl.textContent = String(state.bestScore);
 }
+
+// ------------------------------------------------------------
+// BLOCK 5: GHOST STUNT TRACK, PASS-AND-PLAY & CO-OP UI
+// ------------------------------------------------------------
+let lastStuntHudKey = '';
+let lastPassHudKey = '';
+
+function renderStuntHud(force = false) {
+  if (!stuntHudBar) return;
+  if (!isStuntModeAvailable()) {
+    if (!stuntHudBar.classList.contains('hidden')) {
+      stuntHudBar.classList.add('hidden');
+      stuntHudBar.innerHTML = '';
+      lastStuntHudKey = '';
+    }
+    return;
+  }
+
+  stuntHudBar.classList.remove('hidden');
+
+  if (stuntState.status === 'running') {
+    const secs = Math.ceil(stuntState.remainingSec);
+    const key = 'run|' + secs + '|' + stuntState.score + '|' + stuntState.flips + '|' + stuntState.hoops + '|' + stuntState.gates;
+    if (!force && key === lastStuntHudKey) return;
+    lastStuntHudKey = key;
+
+    const ghostTag = stuntState.ghostFrames.length > 1 ? '<span>👻</span>' : '';
+    stuntHudBar.innerHTML =
+      '<div class="stunt-live-pill">' +
+      ghostTag +
+      '<span>⏱️ ' + secs + 's</span>' +
+      '<span>🏆 ' + stuntState.score + '</span>' +
+      '<span>🔄 ' + stuntState.flips + '</span>' +
+      '<span>🔥 ' + stuntState.hoops + '</span>' +
+      '<button type="button" id="stuntFinishNowBtn" class="stunt-finish-now-btn">🏁 Finish</button>' +
+      '</div>';
+
+    const finishBtn = document.getElementById('stuntFinishNowBtn');
+    if (finishBtn) {
+      finishBtn.addEventListener('click', () => {
+        ensureAudio();
+        finishStuntRun();
+      });
+    }
+    return;
+  }
+
+  const best = getActiveProfileStuntBest();
+  const hasGhost = best.frames && best.frames.length > 1;
+  const key = 'idle|' + best.bestScore + '|' + (hasGhost ? 1 : 0);
+  if (!force && key === lastStuntHudKey) return;
+  lastStuntHudKey = key;
+
+  stuntHudBar.innerHTML =
+    '<button type="button" id="stuntStartBtn" class="stunt-start-btn">' +
+    (hasGhost ? '👻 Race My Ghost! (Best: ' + best.bestScore + ')' : '🏁 Start 60s Stunt Run!') +
+    '</button>';
+
+  const startBtn = document.getElementById('stuntStartBtn');
+  if (startBtn) {
+    startBtn.addEventListener('click', () => {
+      hideWelcome();
+      ensureAudio();
+      startStuntRun();
+    });
+  }
+}
+
+function renderPassPlayHud(force = false) {
+  if (!passPlayBar) return;
+  if (!isPassPlayActive() || familyModes.handoffPending) {
+    if (!passPlayBar.classList.contains('hidden')) {
+      passPlayBar.classList.add('hidden');
+      passPlayBar.innerHTML = '';
+      lastPassHudKey = '';
+    }
+    return;
+  }
+
+  const active = getActiveProfile();
+  const clock = formatTurnClock();
+  const key = active.id + '|' + active.name + '|' + clock;
+  if (!force && key === lastPassHudKey) return;
+  lastPassHudKey = key;
+
+  passPlayBar.classList.remove('hidden');
+  passPlayBar.innerHTML =
+    '<div class="pass-play-pill">' +
+    '<span>🤝 ' + active.avatar + ' ' + active.name + ' · ' + clock + '</span>' +
+    '<button type="button" id="passSwapNowBtn" class="pass-swap-btn">🔄 Next</button>' +
+    '</div>';
+
+  const swapBtn = document.getElementById('passSwapNowBtn');
+  if (swapBtn) {
+    swapBtn.addEventListener('click', () => {
+      hideWelcome();
+      ensureAudio();
+      if (stuntState.status === 'running') cancelStuntRun();
+      triggerTurnHandoff();
+    });
+  }
+}
+
+function syncCoopBarUI() {
+  if (coopAutoBtn) {
+    coopAutoBtn.classList.toggle('on', familyModes.coopAutoCruise);
+    coopAutoBtn.textContent = familyModes.coopAutoCruise ? '🚗 Cruise' : '🚗 Auto';
+  }
+}
+
+function syncFamilyModesUI() {
+  renderStuntHud(true);
+  renderPassPlayHud(true);
+  syncCoopBarUI();
+  requestAnimationFrame(resize);
+}
+
+function closeStuntSummary() {
+  if (stuntFinishBackdrop) stuntFinishBackdrop.classList.remove('open');
+  stuntState.status = 'idle';
+  renderStuntHud(true);
+  syncModalOpenState();
+}
+
+function openStuntSummary(summary) {
+  if (!stuntFinishBackdrop || !summary) return;
+  if (stuntBestBanner) {
+    stuntBestBanner.textContent = summary.isNewBest
+      ? '🎉 New Personal Best Ghost Saved!'
+      : '🌟 Awesome Stunt Run, ' + summary.childName + '! Best: ' + summary.bestScore;
+  }
+  if (stuntStatsGrid) {
+    stuntStatsGrid.innerHTML =
+      '<div class="stunt-stat-card"><div class="stunt-stat-val">' + summary.score + '</div><div class="stunt-stat-lbl">🏆 Stunt Score</div></div>' +
+      '<div class="stunt-stat-card"><div class="stunt-stat-val">' + summary.flips + '</div><div class="stunt-stat-lbl">🔄 Flips</div></div>' +
+      '<div class="stunt-stat-card"><div class="stunt-stat-val">' + summary.hoops + '</div><div class="stunt-stat-lbl">🔥 Hoops</div></div>' +
+      '<div class="stunt-stat-card"><div class="stunt-stat-val">' + summary.gates + '</div><div class="stunt-stat-lbl">🌈 Color Gates</div></div>';
+  }
+  stuntFinishBackdrop.classList.add('open');
+  syncModalOpenState();
+}
+
+if (stuntFinishClose) stuntFinishClose.addEventListener('click', closeStuntSummary);
+if (stuntDoneBtn) stuntDoneBtn.addEventListener('click', closeStuntSummary);
+if (stuntReplayBtn) {
+  stuntReplayBtn.addEventListener('click', () => {
+    closeStuntSummary();
+    ensureAudio();
+    startStuntRun();
+  });
+}
+
+function openTurnHandoff(fromProf, nextProf) {
+  if (!turnHandoffBackdrop || !fromProf || !nextProf) return;
+  if (turnFromAvatar) {
+    turnFromAvatar.textContent = fromProf.avatar;
+    turnFromAvatar.style.background = fromProf.color;
+  }
+  if (turnFromName) turnFromName.textContent = fromProf.name;
+  if (turnNextAvatar) {
+    turnNextAvatar.textContent = nextProf.avatar;
+    turnNextAvatar.style.background = nextProf.color;
+  }
+  if (turnNextName) turnNextName.textContent = nextProf.name;
+  if (turnHandoffTitle) turnHandoffTitle.textContent = 'Awesome drive, ' + fromProf.name + '!';
+  if (turnHandoffSub) turnHandoffSub.textContent = "Now it's " + nextProf.name + "'s turn! Hand over the phone! 🤝";
+  if (turnReadyBtn) turnReadyBtn.textContent = 'Ready, ' + nextProf.name + "! Let's Drive! 🏁";
+
+  turnHandoffBackdrop.classList.add('open');
+  renderPassPlayHud(true);
+  syncModalOpenState();
+  playChimeSound();
+  speak('Great job, ' + fromProf.name + '! Hand the phone to ' + nextProf.name + '!', { priority: 'high' });
+}
+
+if (turnReadyBtn) {
+  turnReadyBtn.addEventListener('click', () => {
+    ensureAudio();
+    if (turnHandoffBackdrop) turnHandoffBackdrop.classList.remove('open');
+    const switched = confirmTurnHandoff();
+    syncEverythingForActiveProfile();
+    syncModalOpenState();
+    playChimeSound();
+    spawnConfetti(truck.x, truck.y - 80, 28);
+    if (switched) {
+      speak("It's " + switched.name + "'s turn! Let's go!", { priority: 'high' });
+    }
+  });
+}
+
+stuntState.onHudUpdate = () => renderStuntHud(false);
+stuntState.onRunFinished = (summary) => openStuntSummary(summary);
+
+familyModes.onChanged = () => syncFamilyModesUI();
+familyModes.onTurnWarn = (nextProf) => {
+  speak('Almost ' + nextProf.name + "'s turn!", { priority: 'low' });
+};
+familyModes.onTurnHandoff = (fromProf, nextProf) => openTurnHandoff(fromProf, nextProf);
+
+// Smooth periodic Pass-and-Play clock label refresh
+setInterval(() => {
+  if (isPassPlayActive() && !familyModes.handoffPending) {
+    renderPassPlayHud(false);
+  }
+}, 250);
 
 // ------------------------------------------------------------
 // CHILD NAME PERSONALIZATION & VISUAL-FIRST PRE-READER HUD
@@ -1749,6 +1996,45 @@ bindHoldButton(btnHonk, () => triggerHonk());
 bindHoldButton(btnTurbo, () => triggerTurbo());
 bindHoldButton(btnSmash, () => triggerSmashDrop());
 
+// Parent + Toddler Co-Op Grown-Up Driver Bar controls
+if (coopBackBtn) {
+  bindHoldButton(
+    coopBackBtn,
+    () => {
+      setCoopAutoCruise(false);
+      input.holdingReverse = true;
+      triggerReverseBurst();
+    },
+    () => {
+      input.holdingReverse = false;
+    }
+  );
+}
+if (coopGoBtn) {
+  bindHoldButton(
+    coopGoBtn,
+    () => {
+      input.holdingGo = true;
+      triggerDriveBurst();
+    },
+    () => {
+      input.holdingGo = false;
+    }
+  );
+}
+if (coopJumpBtn) {
+  bindHoldButton(coopJumpBtn, () => triggerJump(false));
+}
+if (coopAutoBtn) {
+  coopAutoBtn.addEventListener('click', () => {
+    hideWelcome();
+    ensureAudio();
+    setCoopAutoCruise(!familyModes.coopAutoCruise);
+    playPopSound(familyModes.coopAutoCruise ? 3 : 1);
+    syncCoopBarUI();
+  });
+}
+
 customizeBtn.addEventListener('click', openGarage);
 garageClose.addEventListener('click', closeGarage);
 garageDone.addEventListener('click', closeGarage);
@@ -1868,6 +2154,7 @@ function init() {
     onHideWelcome: hideWelcome,
     onRenderEduHud: renderEduHud,
     onProfileChanged: syncEverythingForActiveProfile,
+    onFamilyModesChanged: syncFamilyModesUI,
     onResize: resize
   });
   syncTopTruckButtons();
@@ -1876,6 +2163,7 @@ function init() {
   renderEduHud();
   syncStickerBadgeUI();
   syncProfileQuickUI();
+  syncFamilyModesUI();
 
   const sc = getCurrentScene();
   if (sc.isSnow || sc.isSpace || sc.isJungle) {

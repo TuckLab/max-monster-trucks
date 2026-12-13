@@ -222,6 +222,37 @@ function sanitizeWeeklyStats(raw) {
   return base;
 }
 
+function sanitizeStuntBest(raw) {
+  const empty = {
+    bestScore: 0,
+    bestFlips: 0,
+    bestHoops: 0,
+    bestGates: 0,
+    truckSnapshot: null,
+    frames: []
+  };
+  if (!raw || typeof raw !== 'object') return empty;
+  const frames = Array.isArray(raw.frames)
+    ? raw.frames
+        .slice(0, 320)
+        .filter((f) => Array.isArray(f) && f.length >= 4 && f.every((n) => Number.isFinite(Number(n))))
+        .map((f) => [
+          Math.max(0, Number(f[0])),
+          Number(f[1]),
+          Math.max(0, Number(f[2])),
+          Number(f[3])
+        ])
+    : [];
+  return {
+    bestScore: Math.max(0, parseInt(raw.bestScore || '0', 10) || 0),
+    bestFlips: Math.max(0, parseInt(raw.bestFlips || '0', 10) || 0),
+    bestHoops: Math.max(0, parseInt(raw.bestHoops || '0', 10) || 0),
+    bestGates: Math.max(0, parseInt(raw.bestGates || '0', 10) || 0),
+    truckSnapshot: sanitizeTruckSnapshot(raw.truckSnapshot),
+    frames
+  };
+}
+
 function sanitizeProfile(raw, idx = 0) {
   const avatarPreset = PROFILE_AVATARS[idx % PROFILE_AVATARS.length];
   const validModes = ['free', 'colors', 'counting', 'abcs', 'shapes', 'patterns'];
@@ -248,7 +279,8 @@ function sanitizeProfile(raw, idx = 0) {
     savedTruckSlots: emptySlots.map((_, sIdx) => sanitizeTruckSnapshot(rawSlots[sIdx])),
     weeklyStats: sanitizeWeeklyStats(raw && raw.weeklyStats),
     stickers: sanitizeStickerBook(raw && raw.stickers),
-    unlocks: sanitizeUnlocks(raw && raw.unlocks)
+    unlocks: sanitizeUnlocks(raw && raw.unlocks),
+    stuntBest: sanitizeStuntBest(raw && raw.stuntBest)
   };
 }
 

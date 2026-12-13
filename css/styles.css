@@ -2476,3 +2476,345 @@ html, body {
   }
 }
 
+/* ============================================================
+   BLOCK 5: GHOST STUNT TRACK, PASS-AND-PLAY & PARENT CO-OP
+   ============================================================ */
+
+.stunt-hud-bar,
+.pass-play-bar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  pointer-events: auto;
+  max-width: 100%;
+}
+
+.stunt-hud-bar.hidden,
+.pass-play-bar.hidden {
+  display: none !important;
+}
+
+.stunt-start-btn {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 3px solid #ffffff;
+  background: linear-gradient(180deg, #fb923c 0%, #ea580c 100%);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 5px 14px rgba(15, 23, 42, 0.28), inset 0 -2px 0 rgba(0, 0, 0, 0.2);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.stunt-start-btn:active {
+  transform: scale(0.94);
+}
+
+.stunt-live-pill {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 2.5px solid #fef08a;
+  background: rgba(15, 23, 42, 0.88);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  box-shadow: 0 5px 14px rgba(15, 23, 42, 0.3);
+  white-space: nowrap;
+}
+
+.stunt-finish-now-btn {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1.5px solid #fde047;
+  background: #f59e0b;
+  color: #451a03;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.pass-play-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 2px solid #ffffff;
+  background: rgba(14, 165, 233, 0.92);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.22);
+  white-space: nowrap;
+}
+
+.pass-swap-btn {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1.5px solid #ffffff;
+  background: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.pass-play-block {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1.5px dashed #cbd5e1;
+}
+
+.timer-pill-row.cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.toggle-pill:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Parent + Toddler Co-Op Mode (Slim Grown-Up Driver Strip + Huge 3-Button Toddler Co-Pilot Dock) */
+.coop-driver-bar {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 6px 10px;
+  background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
+  border-top: 2px solid #38bdf8;
+  border-bottom: 2px solid #334155;
+  z-index: 16;
+  flex: 0 0 auto;
+}
+
+#app.coop-mode .coop-driver-bar {
+  display: flex;
+}
+
+.coop-badge {
+  font-size: 11px;
+  font-weight: 900;
+  color: #7dd3fc;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  padding-right: 2px;
+}
+
+.coop-btn {
+  height: 36px;
+  padding: 0 9px;
+  border-radius: 12px;
+  border: 2px solid #475569;
+  background: #334155;
+  color: #f8fafc;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  flex: 0 1 auto;
+  white-space: nowrap;
+}
+
+.coop-btn:active {
+  transform: scale(0.93);
+}
+
+.coop-go-btn {
+  background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+  border-color: #86efac;
+  flex: 1 1 84px;
+  max-width: 140px;
+}
+
+.coop-jump-btn {
+  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+  border-color: #bae6fd;
+  flex: 1 1 84px;
+  max-width: 140px;
+}
+
+.coop-auto-btn.on {
+  background: linear-gradient(180deg, #facc15 0%, #eab308 100%);
+  border-color: #fef08a;
+  color: #451a03;
+}
+
+/* In Co-Op Mode, toddler's dock becomes 3 giant joyful Co-Pilot buttons in a single easy row! */
+#app.coop-mode #btnBack,
+#app.coop-mode #btnGo,
+#app.coop-mode #btnTurbo,
+#app.coop-mode #btnJump {
+  display: none !important;
+}
+
+#app.coop-mode #btnBlast,
+#app.coop-mode #btnHonk,
+#app.coop-mode #btnSmash {
+  display: flex !important;
+}
+
+#app.coop-mode .control-dock {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+
+#app.coop-mode .action-btn,
+#app.coop-mode .action-btn:nth-child(n + 5) {
+  grid-column: span 1;
+}
+
+/* Stunt Run Summary Modal */
+.stunt-summary-card {
+  max-width: 410px;
+}
+
+.stunt-best-banner {
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #fef08a 0%, #facc15 100%);
+  border: 2.5px solid #f59e0b;
+  color: #78350f;
+  font-size: 14px;
+  font-weight: 900;
+  text-align: center;
+  margin-bottom: 12px;
+}
+
+.stunt-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.stunt-stat-card {
+  padding: 10px 8px;
+  border-radius: 14px;
+  background: #f8fafc;
+  border: 2px solid #cbd5e1;
+  text-align: center;
+}
+
+.stunt-stat-val {
+  font-size: 22px;
+  font-weight: 900;
+  color: #0284c7;
+  font-variant-numeric: tabular-nums;
+}
+
+.stunt-stat-lbl {
+  font-size: 11px;
+  font-weight: 800;
+  color: #475569;
+  margin-top: 2px;
+}
+
+.stunt-summary-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Pass-and-Play Turn Handoff Overlay */
+.turn-handoff-card {
+  max-width: 390px;
+  padding: 20px 18px 18px;
+  text-align: center;
+  gap: 10px;
+}
+
+.turn-avatars-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-bottom: 4px;
+}
+
+.turn-avatar-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  opacity: 0.72;
+}
+
+.turn-avatar-wrap.next {
+  opacity: 1;
+  transform: scale(1.1);
+}
+
+.turn-avatar-circle {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
+  border: 4px solid #ffffff;
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.22);
+}
+
+.turn-avatar-name {
+  font-size: 13px;
+  font-weight: 900;
+  color: #1e293b;
+}
+
+.turn-arrow {
+  font-size: 26px;
+  font-weight: 900;
+  color: #0284c7;
+}
+
+.turn-handoff-title {
+  font-size: 21px;
+  font-weight: 900;
+  color: #0f172a;
+}
+
+.turn-handoff-sub {
+  font-size: 14px;
+  font-weight: 800;
+  color: #475569;
+  margin-bottom: 6px;
+}
+
+@media (max-height: 480px) {
+  .stunt-start-btn,
+  .stunt-live-pill {
+    font-size: 11px;
+    padding: 4px 9px;
+  }
+  .pass-play-pill {
+    font-size: 10.5px;
+    padding: 3px 8px;
+  }
+  .coop-driver-bar {
+    padding: 4px 10px;
+    gap: 6px;
+  }
+  .coop-btn {
+    height: 30px;
+    font-size: 11px;
+    padding: 0 10px;
+  }
+  #app.coop-mode .action-btn {
+    height: 48px;
+  }
+}
+
+

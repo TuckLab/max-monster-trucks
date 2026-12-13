@@ -51,6 +51,18 @@ import {
   switchProfile,
   deleteProfile
 } from './profiles.js';
+import {
+  PASS_PLAY_OPTIONS,
+  familyModes,
+  isStuntModeAvailable,
+  isPassPlayActive,
+  setStuntTrackEnabled,
+  enforceAgePresetGuard,
+  setPassPlaySec,
+  setCoopMode,
+  formatTurnClock
+} from './family-modes.js';
+import { cancelStuntRun } from './stunt-mode.js';
 
 let hooks = {
   onOpenParentSettings: null,
@@ -58,7 +70,8 @@ let hooks = {
   onSyncParentModal: null,
   onHideWelcome: null,
   onRenderEduHud: null,
-  onProfileChanged: null
+  onProfileChanged: null,
+  onFamilyModesChanged: null
 };
 
 // DOM references
@@ -70,6 +83,12 @@ const hideScoreToggleBtn = document.getElementById('hideScoreToggleBtn');
 const quietToggleBtn = document.getElementById('quietToggleBtn');
 const phonicsToggleBtn = document.getElementById('phonicsToggleBtn');
 const letterCaseBtn = document.getElementById('letterCaseBtn');
+const stuntModeToggleBtn = document.getElementById('stuntModeToggleBtn');
+const stuntModeSub = document.getElementById('stuntModeSub');
+const coopToggleBtn = document.getElementById('coopToggleBtn');
+const passPlayRow = document.getElementById('passPlayRow');
+const passPlayStatusBadge = document.getElementById('passPlayStatusBadge');
+const passPlayHint = document.getElementById('passPlayHint');
 const weeklySnapshotTitle = document.getElementById('weeklySnapshotTitle');
 const weeklyStatsGrid = document.getElementById('weeklyStatsGrid');
 const resetStatsBtn = document.getElementById('resetStatsBtn');
@@ -133,13 +152,14 @@ export function applyParentModesToDOM() {
   if (appEl) {
     appEl.classList.toggle('hide-score', parentSettings.hideScore);
     appEl.classList.toggle('age-toddler', parentSettings.agePreset === 'toddler');
+    appEl.classList.toggle('coop-mode', familyModes.coopMode);
   }
 
-  // In Little Toddler preset, re-label Smash! to friendly Surprise!
+  // In Little Toddler preset or Co-Op Mode, re-label Smash! to friendly Surprise!
   if (btnSmash) {
     const iconEl = btnSmash.querySelector('.action-icon');
     const labelEl = btnSmash.querySelector('.action-label');
-    if (parentSettings.agePreset === 'toddler') {
+    if (parentSettings.agePreset === 'toddler' || familyModes.coopMode) {
       if (iconEl) iconEl.textContent = '🎁';
       if (labelEl) labelEl.textContent = 'Surprise!';
       btnSmash.setAttribute('aria-label', 'Drop Mystery Surprise');
@@ -342,6 +362,40 @@ export function syncParentPeaceUI() {
   }
   if (timerStatusBadge) {
     timerStatusBadge.textContent = formatRemainingTime();
+  }
+  if (stuntModeToggleBtn) {
+    const isToddler = parentSettings.agePreset === 'toddler';
+    const stuntOn = isStuntModeAvailable();
+    stuntModeToggleBtn.disabled = isToddler;
+    stuntModeToggleBtn.classList.toggle('on', stuntOn);
+    stuntModeToggleBtn.textContent = stuntOn ? 'ON' : 'OFF';
+    if (stuntModeSub) {
+      stuntModeSub.textContent = isToddler
+        ? 'Off in Little Toddler preset (choose Preschool or Big Kid to enable)'
+        : '60s flips, hoops & color gates vs. own local best';
+    }
+  }
+  if (coopToggleBtn) {
+    coopToggleBtn.classList.toggle('on', familyModes.coopMode);
+    coopToggleBtn.textContent = familyModes.coopMode ? 'ON' : 'OFF';
+  }
+  if (passPlayRow) {
+    const hasSiblings = getProfiles().length >= 2;
+    passPlayRow.querySelectorAll('.timer-pill-btn').forEach((btn) => {
+      const secs = Number(btn.dataset.secs);
+      btn.classList.toggle('selected', secs === familyModes.passPlaySec);
+      btn.disabled = !hasSiblings && secs > 0;
+    });
+    if (passPlayStatusBadge) {
+      if (!hasSiblings) passPlayStatusBadge.textContent = 'Add 2+ Kids';
+      else if (isPassPlayActive()) passPlayStatusBadge.textContent = formatTurnClock();
+      else passPlayStatusBadge.textContent = 'Off';
+    }
+    if (passPlayHint) {
+      passPlayHint.textContent = hasSiblings
+        ? 'Automatically swaps sibling profiles with a friendly handoff banner.'
+        : 'Add a 2nd Kid Profile above to enable sibling turns!';
+    }
   }
   syncShareButtonLabel(edu.childName);
   renderProfileManagerUI();
@@ -612,10 +666,56 @@ export function initParentControlsUI(callbacks = {}) {
   buildAgePresetButtons(agePresetGrid, (presetId) => {
     ensureAudio();
     setAgePreset(presetId, true);
+    enforceAgePresetGuard(presetId);
+    if (presetId === 'toddler') cancelStuntRun();
     applyParentModesToDOM();
     playPopSound(2);
+    if (typeof hooks.onFamilyModesChanged === 'function') hooks.onFamilyModesChanged();
     if (typeof hooks.onSyncParentModal === 'function') hooks.onSyncParentModal();
   });
+
+  // Build Pass-and-Play Turn-Taking segmented pills (Off / 30s / 45s / 60s)
+  if (passPlayRow) {
+    passPlayRow.innerHTML = '';
+    PASS_PLAY_OPTIONS.forEach((secs) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'timer-pill-btn';
+      btn.dataset.secs = String(secs);
+      btn.textContent = secs === 0 ? 'Off' : secs + 's';
+      btn.addEventListener('click', () => {
+        if (secs > 0 && getProfiles().length < 2) return;
+        ensureAudio();
+        setPassPlaySec(secs);
+        playPopSound(2);
+        syncParentPeaceUI();
+        if (typeof hooks.onFamilyModesChanged === 'function') hooks.onFamilyModesChanged();
+      });
+      passPlayRow.appendChild(btn);
+    });
+  }
+
+  if (stuntModeToggleBtn) {
+    stuntModeToggleBtn.addEventListener('click', () => {
+      if (parentSettings.agePreset === 'toddler') return;
+      ensureAudio();
+      const next = setStuntTrackEnabled(!familyModes.stuntTrackEnabled);
+      if (!next) cancelStuntRun();
+      playPopSound(2);
+      syncParentPeaceUI();
+      if (typeof hooks.onFamilyModesChanged === 'function') hooks.onFamilyModesChanged();
+    });
+  }
+
+  if (coopToggleBtn) {
+    coopToggleBtn.addEventListener('click', () => {
+      ensureAudio();
+      setCoopMode(!familyModes.coopMode);
+      applyParentModesToDOM();
+      playPopSound(2);
+      if (typeof hooks.onFamilyModesChanged === 'function') hooks.onFamilyModesChanged();
+    });
+  }
 
   // Build Session Timer segmented pills
   if (sessionTimerRow) {

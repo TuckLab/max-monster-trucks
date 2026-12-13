@@ -25,6 +25,7 @@ import {
   registerLearningToyHooks,
   createLearningToyForMode
 } from './learning-toys.js';
+import { registerStuntWorldHooks } from './stunt-mode.js';
 import { patchActiveProfile } from './profiles.js';
 import { recordRewardEvent } from './rewards.js';
 
@@ -226,6 +227,7 @@ export function spawnConfetti(x, y, count) {
 }
 
 registerLearningToyHooks({ spawnParticles, spawnConfetti, addStars });
+registerStuntWorldHooks({ spawnParticles, spawnConfetti, addStars });
 
 export function spawnSoapBubbles(x, y, count) {
   spawnParticles(x, y, count, {

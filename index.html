@@ -69,12 +69,23 @@
     <div class="hud-center-stack">
       <div id="gameTitle" class="game-title">Max's Monster Trucks</div>
       <div id="eduBar" aria-live="polite"></div>
+      <div id="stuntHudBar" class="stunt-hud-bar hidden" aria-live="polite"></div>
+      <div id="passPlayBar" class="pass-play-bar hidden" aria-live="polite"></div>
       <div id="welcome-banner">Tap anywhere, Max — or press the big buttons!</div>
     </div>
     <div id="parentHint">Hold ⚙️ briefly for Parent Settings</div>
 
     <div id="canvas-wrap">
       <canvas id="gameCanvas"></canvas>
+    </div>
+
+    <!-- Optional Grown-Up Co-Op Helper Bar (Only shown when Parent + Toddler Co-Op Mode is ON) -->
+    <div id="coopDriverBar" class="coop-driver-bar" aria-label="Grown-Up Driver Controls">
+      <span class="coop-badge">👨‍👧 Driver</span>
+      <button type="button" id="coopBackBtn" class="coop-btn" aria-label="Drive Backward">⬅️</button>
+      <button type="button" id="coopAutoBtn" class="coop-btn coop-auto-btn" aria-label="Toggle Auto-Cruise">🚗 Auto</button>
+      <button type="button" id="coopGoBtn" class="coop-btn coop-go-btn" aria-label="Drive Forward">💨 Go</button>
+      <button type="button" id="coopJumpBtn" class="coop-btn coop-jump-btn" aria-label="Jump">⬆️ Jump</button>
     </div>
 
     <div class="control-dock">
@@ -264,6 +275,32 @@
           </div>
 
           <div class="garage-section">
+            <div class="garage-label">🏁 Big-Kid &amp; Family Play (Optional)</div>
+            <div class="toggle-row">
+              <div class="toggle-info">
+                <div class="toggle-title">👻 Beat-Your-Own-Ghost Stunt Track</div>
+                <div id="stuntModeSub" class="toggle-sub">60s flips, hoops &amp; color gates vs. own local best</div>
+              </div>
+              <button type="button" id="stuntModeToggleBtn" class="toggle-pill">OFF</button>
+            </div>
+            <div class="toggle-row">
+              <div class="toggle-info">
+                <div class="toggle-title">👨‍👧 Parent + Toddler Co-Op Mode</div>
+                <div class="toggle-sub">Grown-up steers &amp; jumps while toddler pops, honks &amp; solves</div>
+              </div>
+              <button type="button" id="coopToggleBtn" class="toggle-pill">OFF</button>
+            </div>
+            <div class="pass-play-block">
+              <div class="garage-label-row">
+                <span class="toggle-title">🤝 Pass-and-Play Sibling Turns</span>
+                <span id="passPlayStatusBadge" class="timer-status-badge">Off</span>
+              </div>
+              <div id="passPlayRow" class="timer-pill-row cols-4"></div>
+              <div id="passPlayHint" class="timer-help-text">Automatically swaps sibling profiles with a friendly handoff banner.</div>
+            </div>
+          </div>
+
+          <div class="garage-section">
             <div class="garage-label-row">
               <span class="garage-label">🌙 Sleepy Truck Bedtime Timer</span>
               <span id="timerStatusBadge" class="timer-status-badge">Off</span>
@@ -439,6 +476,44 @@
         <div class="modal-body">
           <div id="profilePickerGrid" class="profile-picker-grid"></div>
         </div>
+      </div>
+    </div>
+
+    <!-- Beat-Your-Own-Ghost Stunt Run Summary Modal -->
+    <div id="stuntFinishBackdrop" class="garage-backdrop" role="dialog" aria-modal="true" aria-label="Stunt Run Summary">
+      <div class="garage-card stunt-summary-card">
+        <div class="garage-header">
+          <div class="garage-title">🏁 Stunt Run Complete!</div>
+          <button type="button" id="stuntFinishClose" class="garage-close" aria-label="Close">✕</button>
+        </div>
+        <div class="modal-body">
+          <div id="stuntBestBanner" class="stunt-best-banner">🎉 New Personal Best Ghost Saved!</div>
+          <div id="stuntStatsGrid" class="stunt-stats-grid"></div>
+        </div>
+        <div class="modal-footer stunt-summary-footer">
+          <button type="button" id="stuntReplayBtn" class="garage-done">👻 Race My Ghost!</button>
+          <button type="button" id="stuntDoneBtn" class="welcome-skip-link">Back to Free Drive</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pass-and-Play Friendly Sibling Turn Handoff Overlay -->
+    <div id="turnHandoffBackdrop" class="garage-backdrop" role="dialog" aria-modal="true" aria-label="Sibling Turn Handoff">
+      <div class="garage-card turn-handoff-card">
+        <div class="turn-avatars-row">
+          <div class="turn-avatar-wrap">
+            <span id="turnFromAvatar" class="turn-avatar-circle">🦖</span>
+            <span id="turnFromName" class="turn-avatar-name">Max</span>
+          </div>
+          <span class="turn-arrow" aria-hidden="true">➜</span>
+          <div class="turn-avatar-wrap next">
+            <span id="turnNextAvatar" class="turn-avatar-circle">🦄</span>
+            <span id="turnNextName" class="turn-avatar-name">Mia</span>
+          </div>
+        </div>
+        <div id="turnHandoffTitle" class="turn-handoff-title">Awesome drive, Max!</div>
+        <div id="turnHandoffSub" class="turn-handoff-sub">Hand the phone to Mia for their turn! 🤝</div>
+        <button type="button" id="turnReadyBtn" class="garage-done">Ready, Mia! Let's Drive! 🏁</button>
       </div>
     </div>
   </div>

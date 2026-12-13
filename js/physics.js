@@ -54,6 +54,8 @@ import {
   tryAdvanceNearbyCrane
 } from './learning-toys.js';
 import { recordRewardEvent } from './rewards.js';
+import { familyModes, tickPassPlayTurn } from './family-modes.js';
+import { stuntState, updateStuntRun } from './stunt-mode.js';
 
 export function triggerDriveBurst() {
   if (isTruckSleeping()) return;
@@ -329,6 +331,7 @@ export function update(dt) {
   const sleeping = isTruckSleeping();
 
   tickSessionTimer(dt, state.modalOpen || !state.interacted);
+  tickPassPlayTurn(dt, state.modalOpen || !state.interacted || sleeping || stuntState.status === 'running');
 
   if (!state.modalOpen && !sleeping) {
     tickEduIdle(dt);
@@ -358,6 +361,9 @@ export function update(dt) {
   } else if (truck.reversePulse > 0) {
     truck.reversePulse -= dt;
     truck.vx -= (parentSettings.calmMode ? 190 : 260) * dt;
+  } else if (familyModes.coopMode && familyModes.coopAutoCruise && !state.modalOpen) {
+    const cruiseTarget = parentSettings.calmMode ? 200 : 255;
+    truck.vx += (cruiseTarget - truck.vx) * Math.min(1, dt * 4.5);
   }
 
   if (truck.turboTimer > 0) {
@@ -439,7 +445,8 @@ export function update(dt) {
     truck.drivePulse <= 0 &&
     truck.reversePulse <= 0 &&
     truck.turboTimer <= 0 &&
-    truck.iceSlideTimer <= 0
+    truck.iceSlideTimer <= 0 &&
+    !(familyModes.coopMode && familyModes.coopAutoCruise)
   ) {
     const drag = sc.isSnow ? 0.34 : (sc.isSpace ? 0.4 : 0.18);
     truck.vx *= Math.pow(drag, dt);
@@ -837,6 +844,11 @@ export function update(dt) {
 
   // Update Montessori learning set-pieces (Cargo Cranes, Shape Bridges, Phonics Crates, Patterns)
   updateLearningToys(dt);
+
+  // Update active Beat-Your-Own-Ghost Stunt Run (when opt-in stunt run is active!)
+  if (!state.modalOpen && !sleeping) {
+    updateStuntRun(dt);
+  }
 
   // Update balloons & truck-to-balloon pop!
   for (let i = 0; i < state.balloons.length; i++) {

@@ -7,6 +7,7 @@ import { state, truck, customTruck, getCurrentScene } from './state.js';
 import { edu, getActiveLetterTarget, getTargetHintAlpha, formatLetterDisplay } from './edu.js';
 import { getTwilightBlend, isTruckSleeping, parentSettings } from './parent-controls.js';
 import { drawLearningToy } from './learning-toys.js';
+import { stuntState, getGhostTruckPose, drawStuntTrackEntities } from './stunt-mode.js';
 
 function drawStarShape(ctx, cx, cy, spikes, outerR, innerR) {
   let rot = (Math.PI / 2) * 3;
@@ -1901,7 +1902,7 @@ function drawMonsterTruck(ctx, now, previewOpts = null) {
   const isPreview = Boolean(previewOpts);
   const sx = isPreview ? previewOpts.sx : truck.x - state.cameraX;
   const sy = isPreview ? previewOpts.sy : truck.y;
-  const groundY = isPreview ? previewOpts.sy : state.groundY;
+  const groundY = isPreview && previewOpts.groundY !== undefined ? previewOpts.groundY : (isPreview ? previewOpts.sy : state.groundY);
   const scale = isPreview ? previewOpts.scale : truck.scale;
   const angle = isPreview ? (previewOpts.angle || 0) : truck.angle;
   const suspBounce = isPreview ? (previewOpts.suspBounce || 0) : truck.suspBounce;
@@ -2629,6 +2630,44 @@ function drawFloatingTexts(ctx) {
   ctx.restore();
 }
 
+function drawGhostTruck(ctx, now) {
+  if (stuntState.status !== 'running') return;
+  const pose = getGhostTruckPose();
+  if (!pose) return;
+  const sx = pose.x - state.cameraX;
+  if (sx < -160 || sx > state.W + 160) return;
+
+  ctx.save();
+  ctx.globalAlpha = 0.42;
+  drawMonsterTruck(ctx, now, {
+    sx,
+    sy: pose.y,
+    groundY: state.groundY,
+    scale: truck.scale,
+    angle: pose.angle,
+    wheelRot: (pose.x - stuntState.startX) / (26 * Math.max(0.5, truck.scale)),
+    truckDef: stuntState.ghostTruckDef || customTruck
+  });
+  ctx.restore();
+
+  // Crisp glowing "👻 BEST" pill floating above the child's own ghost truck
+  ctx.save();
+  const labelY = Math.max(66, pose.y - 104 * truck.scale);
+  ctx.font = '900 11.5px ui-rounded, system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+  ctx.beginPath();
+  ctx.roundRect(sx - 34, labelY - 11, 68, 22, 11);
+  ctx.fill();
+  ctx.strokeStyle = '#67e8f9';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = '#e0f2fe';
+  ctx.fillText('👻 BEST', sx, labelY);
+  ctx.restore();
+}
+
 export function render(ctx, now) {
   ctx.save();
   if (!parentSettings.calmMode && !isTruckSleeping() && state.screenShake > 0.2) {
@@ -2639,7 +2678,9 @@ export function render(ctx, now) {
   }
   drawBackground(ctx, now);
   drawObstacles(ctx, now);
+  drawStuntTrackEntities(ctx, now);
   drawBalloons(ctx, now);
+  drawGhostTruck(ctx, now);
   drawMonsterTruck(ctx, now);
   drawAmbientSnow(ctx);
   drawParticles(ctx);
