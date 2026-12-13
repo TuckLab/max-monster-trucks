@@ -914,3 +914,119 @@ export function playLullabySound() {
     playBellNote(ctx, n.f, now + n.t, n.d, n.v);
   });
 }
+
+export function playCowMooSound() {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const filter = ctx.createBiquadFilter();
+  const gain = ctx.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(145, now);
+  osc.frequency.linearRampToValueAtTime(168, now + 0.16);
+  osc.frequency.linearRampToValueAtTime(125, now + 0.62);
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(480, now);
+  filter.frequency.linearRampToValueAtTime(620, now + 0.2);
+  filter.frequency.linearRampToValueAtTime(340, now + 0.62);
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.linearRampToValueAtTime(0.16, now + 0.06);
+  gain.gain.setValueAtTime(0.14, now + 0.45);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.66);
+  osc.connect(filter);
+  filter.connect(gain);
+  gain.connect(getOut(ctx));
+  osc.start(now);
+  osc.stop(now + 0.68);
+}
+
+export function playPigOinkSound() {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  [0, 0.16].forEach((offset) => {
+    const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(195, now + offset);
+    osc.frequency.exponentialRampToValueAtTime(330, now + offset + 0.07);
+    osc.frequency.exponentialRampToValueAtTime(170, now + offset + 0.13);
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(620, now + offset);
+    filter.Q.setValueAtTime(2.6, now + offset);
+    gain.gain.setValueAtTime(0.001, now + offset);
+    gain.gain.linearRampToValueAtTime(0.22, now + offset + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.14);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(getOut(ctx));
+    osc.start(now + offset);
+    osc.stop(now + offset + 0.15);
+  });
+}
+
+export function playRoosterSound() {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const phrase = [
+    { f1: 540, f2: 740, t: 0.0, d: 0.11 },
+    { f1: 680, f2: 880, t: 0.12, d: 0.1 },
+    { f1: 760, f2: 1020, t: 0.24, d: 0.12 },
+    { f1: 980, f2: 640, t: 0.38, d: 0.28 }
+  ];
+  phrase.forEach((p) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(p.f1, now + p.t);
+    osc.frequency.exponentialRampToValueAtTime(p.f2, now + p.t + p.d);
+    gain.gain.setValueAtTime(0.001, now + p.t);
+    gain.gain.linearRampToValueAtTime(0.16, now + p.t + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + p.t + p.d);
+    osc.connect(gain);
+    gain.connect(getOut(ctx));
+    osc.start(now + p.t);
+    osc.stop(now + p.t + p.d + 0.02);
+  });
+}
+
+export function playMeowSound() {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(620, now);
+  osc.frequency.exponentialRampToValueAtTime(980, now + 0.14);
+  osc.frequency.exponentialRampToValueAtTime(540, now + 0.36);
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.linearRampToValueAtTime(0.17, now + 0.04);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+  osc.connect(gain);
+  gain.connect(getOut(ctx));
+  osc.start(now);
+  osc.stop(now + 0.4);
+}
+
+export function playConstructionBeepSound() {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  [0, 0.17].forEach((offset) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(980, now + offset);
+    gain.gain.setValueAtTime(0.001, now + offset);
+    gain.gain.linearRampToValueAtTime(0.14, now + offset + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.11);
+    osc.connect(gain);
+    gain.connect(getOut(ctx));
+    osc.start(now + offset);
+    osc.stop(now + offset + 0.12);
+  });
+}

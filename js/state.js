@@ -123,6 +123,10 @@ export const state = {
   jungleTrees: [],    // tappable palm trees with falling coconuts
   jungleDinos: [],    // tappable bronto, trex, trike roadside dinos
 
+  // Block 6: Construction, Fire Town & Farm buddies
+  extraBuddies: [],
+  nextExtraBuddyX: 300,
+
   nextSpawnX: 550,
   nextBuddyX: 320,
   nextSpaceBuddyX: 300,

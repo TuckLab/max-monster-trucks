@@ -719,6 +719,27 @@ function getMissionsForCurrentScene() {
       { id: 'jungle_wash', event: 'carwash', goal: 1, icon: '🌊', label: 'Visit Waterfall Wash', spokenPrompt: 'Drive through the waterfall wash!' }
     ];
   }
+  if (sc.isConstruction) {
+    return [
+      { id: 'const_bricks', event: 'bricktower', goal: 3, icon: '🧱', label: 'Smash 3 Brick Towers', spokenPrompt: 'Smash three brick towers!' },
+      { id: 'const_buddies', event: 'buddy', goal: 2, icon: '🏗️', label: 'Wave at 2 Builders', spokenPrompt: 'Tap two construction buddies!' },
+      { id: 'const_gifts', event: 'gift', goal: 2, icon: '🧰', label: 'Open 2 Toolboxes', spokenPrompt: 'Open two mystery toolboxes!' }
+    ];
+  }
+  if (sc.isFireTown) {
+    return [
+      { id: 'fire_camps', event: 'campfire', goal: 3, icon: '💦', label: 'Splash 3 Campfires', spokenPrompt: 'Splash out three marshmallow campfires!' },
+      { id: 'fire_hydrants', event: 'hydrant', goal: 2, icon: '🧯', label: 'Spray 2 Hydrants', spokenPrompt: 'Spray two fire hydrants!' },
+      { id: 'fire_buddies', event: 'buddy', goal: 2, icon: '🐱', label: 'Rescue 2 Kittens', spokenPrompt: 'Tap two rescue friends!' }
+    ];
+  }
+  if (sc.isFarm) {
+    return [
+      { id: 'farm_harvest', event: 'harvest', goal: 3, icon: '🍎', label: 'Collect 3 Crates', spokenPrompt: 'Collect three harvest crates!' },
+      { id: 'farm_animals', event: 'buddy', goal: 2, icon: '🐄', label: 'Say Hi to 2 Animals', spokenPrompt: 'Tap two farm animals!' },
+      { id: 'farm_wash', event: 'carwash', goal: 1, icon: '🚜', label: 'Visit Tractor Wash', spokenPrompt: 'Drive through the tractor wash!' }
+    ];
+  }
   return [
     { id: 'park_cars', event: 'car', goal: 3, icon: '🚗', label: 'Smash 3 Cars', spokenPrompt: 'Smash three cars!' },
     { id: 'park_balloons', event: 'balloon', goal: 5, icon: '🎈', label: 'Pop 5 Balloons', spokenPrompt: 'Pop five balloons!' },

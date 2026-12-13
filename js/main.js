@@ -47,7 +47,10 @@ import {
   playUfoSound,
   playAlienSound,
   playCosmicBounceSound,
-  playCoconutSound
+  playCoconutSound,
+  playConstructionBeepSound,
+  playSirenSound,
+  playCowMooSound
 } from './audio.js';
 import {
   addStars,
@@ -133,6 +136,8 @@ import {
   cancelStuntRun,
   getActiveProfileStuntBest
 } from './stunt-mode.js';
+import { handleExtraWorldPointer } from './extra-worlds.js';
+import { createTrackBuilderController, launchCustomTrack } from './builder.js';
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
@@ -201,8 +206,10 @@ const eyesRow = document.getElementById('eyesRow');
 const worldBackdrop = document.getElementById('worldBackdrop');
 const worldClose = document.getElementById('worldClose');
 const worldGrid = document.getElementById('worldGrid');
+const worldOpenBuilderBtn = document.getElementById('worldOpenBuilderBtn');
 
 const stickerBookBtn = document.getElementById('stickerBookBtn');
+const trackBuilderBtn = document.getElementById('trackBuilderBtn');
 const stickerBadgeDot = document.getElementById('stickerBadgeDot');
 const profileQuickBtn = document.getElementById('profileQuickBtn');
 const profileQuickAvatar = document.getElementById('profileQuickAvatar');
@@ -257,6 +264,39 @@ const stickerBook = createStickerBookController({
   onSyncStickerBadge: syncStickerBadgeUI
 });
 
+const trackBuilder = createTrackBuilderController({
+  onSyncModalState: () => syncModalOpenState(),
+  onDriveCustomTrack: () => {
+    hideWelcome();
+    ensureAudio();
+    launchCustomTrack(spawnObstacleAt);
+    playChimeSound();
+    spawnConfetti(truck.x, truck.y - 85, 28);
+    state.floatingTexts.push({
+      x: truck.x,
+      y: truck.y - 115 * truck.scale,
+      vy: -58,
+      text: 'MY CUSTOM TRACK! 🛠️🏁',
+      life: 1.4,
+      color: '#fef08a'
+    });
+    speak("Let's drive your custom track, " + edu.childName + '!', { priority: 'high' });
+  }
+});
+
+if (trackBuilderBtn) {
+  trackBuilderBtn.addEventListener('click', () => {
+    hideWelcome();
+    trackBuilder.open();
+  });
+}
+if (worldOpenBuilderBtn) {
+  worldOpenBuilderBtn.addEventListener('click', () => {
+    closeWorldPicker();
+    trackBuilder.open();
+  });
+}
+
 function syncModalOpenState() {
   state.modalOpen = Boolean(
     (garageBackdrop && garageBackdrop.classList.contains('open')) ||
@@ -266,6 +306,7 @@ function syncModalOpenState() {
     (stuntFinishBackdrop && stuntFinishBackdrop.classList.contains('open')) ||
     (turnHandoffBackdrop && turnHandoffBackdrop.classList.contains('open')) ||
     stickerBook.isOpen() ||
+    trackBuilder.isOpen() ||
     isAnyParentFlowModalOpen()
   );
 }
@@ -402,6 +443,7 @@ function syncEverythingForActiveProfile() {
   syncProfileQuickUI();
   syncFamilyModesUI();
   stickerBook.refresh();
+  trackBuilder.refresh();
   starCountEl.textContent = String(state.stars);
   bestCountEl.textContent = String(state.bestScore);
 }
@@ -1506,6 +1548,12 @@ function selectScene(idx) {
     playUfoSound();
   } else if (sc.isJungle) {
     playDinoRoarSound();
+  } else if (sc.isConstruction) {
+    playConstructionBeepSound();
+  } else if (sc.isFireTown) {
+    playSirenSound();
+  } else if (sc.isFarm) {
+    playCowMooSound();
   } else {
     playPopSound(2);
   }
@@ -1565,6 +1613,11 @@ function handleCanvasPointer(clientX, clientY) {
 
   // 0. Check interactive Montessori learning set-pieces (Shape Bridges, Cranes, Pattern Barrels, Phonics Crates)
   if (handleLearningToyPointer(sx, sy, wx)) {
+    return;
+  }
+
+  // 0b. Check Construction, Fire Town & Farm interactive buddies & set-pieces!
+  if (handleExtraWorldPointer(sx, sy, wx)) {
     return;
   }
 
@@ -2166,7 +2219,7 @@ function init() {
   syncFamilyModesUI();
 
   const sc = getCurrentScene();
-  if (sc.isSnow || sc.isSpace || sc.isJungle) {
+  if (sc.isSnow || sc.isSpace || sc.isJungle || sc.isConstruction || sc.isFireTown || sc.isFarm) {
     seedWorldForCurrentScene();
   } else {
     // Seed exciting immediate toys right in view: Car -> Mud -> Gift Box -> Trampoline -> Bubble Wash!

@@ -8,6 +8,7 @@ import { edu, getActiveLetterTarget, getTargetHintAlpha, formatLetterDisplay } f
 import { getTwilightBlend, isTruckSleeping, parentSettings } from './parent-controls.js';
 import { drawLearningToy } from './learning-toys.js';
 import { stuntState, getGhostTruckPose, drawStuntTrackEntities } from './stunt-mode.js';
+import { drawExtraWorldBackdrop, drawExtraBuddies, drawExtraObstacle } from './extra-worlds.js';
 
 function drawStarShape(ctx, cx, cy, spikes, outerR, innerR) {
   let rot = (Math.PI / 2) * 3;
@@ -1222,6 +1223,10 @@ function drawBackground(ctx, now) {
       ctx.fill();
     }
   }
+
+  // Block 6 themed horizon buildings/landmarks & roadside buddies (Construction, Fire Town, Farm)
+  drawExtraWorldBackdrop(ctx, now);
+  drawExtraBuddies(ctx, now);
 }
 
 // ------------------------------------------------------------
@@ -1373,6 +1378,10 @@ function drawObstacles(ctx, now) {
       o.type === 'patternbarrels'
     ) {
       drawLearningToy(ctx, o, sx, now);
+      continue;
+    }
+
+    if (drawExtraObstacle(ctx, o, sx, groundY, now)) {
       continue;
     }
 
@@ -2246,6 +2255,35 @@ function drawMonsterTruck(ctx, now, previewOpts = null) {
     ctx.ellipse(-18, -78, 12, 5, -0.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+  } else if (tDef.style === 'dumpbed') {
+    // Yellow Construction Hard-Hat Cab + Mini Dump Bed filled with blocks!
+    ctx.fillStyle = '#facc15';
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 3;
+    // Hard hat on cab roof
+    ctx.beginPath();
+    ctx.arc(8, -62, 18, Math.PI, 0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillRect(-14, -64, 44, 5);
+    ctx.strokeRect(-14, -64, 44, 5);
+    // Angled yellow dump hopper on back bed
+    ctx.fillStyle = '#f59e0b';
+    ctx.beginPath();
+    ctx.moveTo(-64, -22);
+    ctx.lineTo(-70, -50);
+    ctx.lineTo(-28, -50);
+    ctx.lineTo(-30, -22);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Little colorful toy bricks peeking out of hopper
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(-62, -58, 14, 9);
+    ctx.strokeRect(-62, -58, 14, 9);
+    ctx.fillStyle = '#3b82f6';
+    ctx.fillRect(-46, -57, 13, 8);
+    ctx.strokeRect(-46, -57, 13, 8);
   } else if (tDef.style === 'unicorn') {
     // Magical Spiraled Gold Unicorn Horn + Pastel Mane!
     const maneColors = ['#f472b6', '#c084fc', '#38bdf8'];

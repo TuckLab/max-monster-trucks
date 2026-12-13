@@ -53,6 +53,10 @@
       <span id="stickerBadgeDot" class="sticker-badge-dot hidden" aria-hidden="true"></span>
     </button>
 
+    <button type="button" id="trackBuilderBtn" class="sky-corner-btn builder-corner-btn" aria-label="Open Track Builder Workshop" title="Track Builder">
+      <span aria-hidden="true">🛠️</span>
+    </button>
+
     <button type="button" id="profileQuickBtn" class="sky-corner-btn profile-corner-btn hidden" aria-label="Switch Driver" title="Who's Driving?">
       <span id="profileQuickAvatar" class="profile-quick-avatar" aria-hidden="true">🦖</span>
       <span id="profileQuickName" class="profile-quick-name">Max</span>
@@ -196,6 +200,10 @@
         </div>
 
         <div class="modal-body">
+          <button type="button" id="worldOpenBuilderBtn" class="world-builder-banner">
+            <span>🛠️ Build My Own Custom Track!</span>
+            <small>Drag ramps, towers &amp; toys → Drive!</small>
+          </button>
           <div id="worldGrid" class="world-grid"></div>
         </div>
       </div>
@@ -514,6 +522,40 @@
         <div id="turnHandoffTitle" class="turn-handoff-title">Awesome drive, Max!</div>
         <div id="turnHandoffSub" class="turn-handoff-sub">Hand the phone to Mia for their turn! 🤝</div>
         <button type="button" id="turnReadyBtn" class="garage-done">Ready, Mia! Let's Drive! 🏁</button>
+      </div>
+    </div>
+
+    <!-- Track Builder Workshop Modal -->
+    <div id="builderBackdrop" class="garage-backdrop" role="dialog" aria-modal="true" aria-label="Track Builder Workshop">
+      <div class="garage-card builder-card">
+        <div class="garage-header">
+          <div id="builderTitle" class="garage-title">🛠️ Max's Track Builder</div>
+          <button type="button" id="builderClose" class="garage-close" aria-label="Close Track Builder">✕</button>
+        </div>
+
+        <div class="builder-slots-wrap">
+          <div id="builderSlotsRow" class="saved-slots-row"></div>
+        </div>
+
+        <div class="builder-canvas-wrap">
+          <canvas id="builderCanvas"></canvas>
+        </div>
+
+        <div class="builder-tools-row">
+          <button type="button" id="builderRandomBtn" class="sticker-tool-btn">🎲 Surprise</button>
+          <button type="button" id="builderRemoveBtn" class="sticker-tool-btn danger" disabled>🗑️ Remove</button>
+          <button type="button" id="builderClearBtn" class="sticker-tool-btn">🧹 Clear</button>
+        </div>
+
+        <div id="builderHintLine" class="sticker-hint-line" aria-live="polite">Tap a piece below to add it, or drag pieces between bays 1–8!</div>
+
+        <div class="modal-body builder-palette-body">
+          <div id="builderPalette" class="builder-palette"></div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="builderDriveBtn" class="garage-done">Drive My Track! 🏁</button>
+        </div>
       </div>
     </div>
   </div>

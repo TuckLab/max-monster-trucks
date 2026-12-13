@@ -56,6 +56,7 @@ import {
 import { recordRewardEvent } from './rewards.js';
 import { familyModes, tickPassPlayTurn } from './family-modes.js';
 import { stuntState, updateStuntRun } from './stunt-mode.js';
+import { updateExtraWorldEntities, wakeExtraBuddiesOnHonk } from './extra-worlds.js';
 
 export function triggerDriveBurst() {
   if (isTruckSleeping()) return;
@@ -233,6 +234,8 @@ export function triggerHonk() {
         d.happyTimer = 1.2;
       }
     });
+  } else if (sc.isConstruction || sc.isFireTown || sc.isFarm) {
+    wakeExtraBuddiesOnHonk();
   }
 
   state.floatingTexts.push({
@@ -286,6 +289,12 @@ export function triggerSmashDrop() {
     dropType = Math.random() < 0.45 ? 'gift' : 'meteor';
   } else if (sc.isJungle) {
     dropType = Math.random() < 0.45 ? 'gift' : 'boulder';
+  } else if (sc.isConstruction) {
+    dropType = Math.random() < 0.35 ? 'gift' : 'bricktower';
+  } else if (sc.isFireTown) {
+    dropType = Math.random() < 0.5 ? 'campfire' : 'hydrant';
+  } else if (sc.isFarm) {
+    dropType = Math.random() < 0.35 ? 'gift' : 'harvest';
   } else if (Math.random() < 0.28) {
     dropType = 'gift';
   }
@@ -814,7 +823,9 @@ export function update(dt) {
           text:
             sc.isJungle
               ? (wasMuddy ? 'WATERFALL CLEAN! 🌊✨' : 'WATERFALL SPLASH! 🌊🫧')
-              : (wasMuddy ? 'SQUEAKY CLEAN! ✨🫧' : 'BUBBLE WASH! 🫧✨'),
+              : sc.isFarm
+                ? (wasMuddy ? 'TRACTOR CLEAN! 🚜✨' : 'TRACTOR WASH! 🚜🫧')
+                : (wasMuddy ? 'SQUEAKY CLEAN! ✨🫧' : 'BUBBLE WASH! 🫧✨'),
           life: 1.3,
           color: '#bae6fd'
         });
@@ -844,6 +855,9 @@ export function update(dt) {
 
   // Update Montessori learning set-pieces (Cargo Cranes, Shape Bridges, Phonics Crates, Patterns)
   updateLearningToys(dt);
+
+  // Update Block 6 new world obstacles, buddies & custom track finish arch
+  updateExtraWorldEntities(dt);
 
   // Update active Beat-Your-Own-Ghost Stunt Run (when opt-in stunt run is active!)
   if (!state.modalOpen && !sleeping) {

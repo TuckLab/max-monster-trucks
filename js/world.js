@@ -7,7 +7,10 @@ import {
   GIFT_TOYS_DEFAULT,
   GIFT_TOYS_SNOW,
   GIFT_TOYS_SPACE,
-  GIFT_TOYS_JUNGLE
+  GIFT_TOYS_JUNGLE,
+  GIFT_TOYS_CONSTRUCTION,
+  GIFT_TOYS_FIRE,
+  GIFT_TOYS_FARM
 } from './config.js';
 import { state, truck, getCurrentScene } from './state.js';
 import { playChimeSound, playGiftOpenSound } from './audio.js';
@@ -26,6 +29,11 @@ import {
   createLearningToyForMode
 } from './learning-toys.js';
 import { registerStuntWorldHooks } from './stunt-mode.js';
+import {
+  registerExtraWorldHooks,
+  createExtraObstacle,
+  ensureExtraBuddiesAhead
+} from './extra-worlds.js';
 import { patchActiveProfile } from './profiles.js';
 import { recordRewardEvent } from './rewards.js';
 
@@ -245,6 +253,8 @@ export function spawnSoapBubbles(x, y, count) {
   });
 }
 
+registerExtraWorldHooks({ spawnParticles, spawnConfetti, spawnSoapBubbles, addStars });
+
 export function openGiftBox(o) {
   if (o.opened) return;
   o.opened = true;
@@ -254,12 +264,18 @@ export function openGiftBox(o) {
     sc.isSnow ? GIFT_TOYS_SNOW :
     sc.isSpace ? GIFT_TOYS_SPACE :
     sc.isJungle ? GIFT_TOYS_JUNGLE :
+    sc.isConstruction ? GIFT_TOYS_CONSTRUCTION :
+    sc.isFireTown ? GIFT_TOYS_FIRE :
+    sc.isFarm ? GIFT_TOYS_FARM :
     GIFT_TOYS_DEFAULT;
 
   const callout =
     sc.isSnow ? 'HO HO SURPRISE! 🎁' :
     sc.isSpace ? 'SPACE TREASURE! 🛸' :
     sc.isJungle ? 'BABY DINO HATCH! 🥚' :
+    sc.isConstruction ? 'TOOLBOX SURPRISE! 🧰' :
+    sc.isFireTown ? 'RESCUE GEAR! 🚒' :
+    sc.isFarm ? 'FARM HARVEST! 🚜' :
     'SURPRISE! 🎁';
 
   playGiftOpenSound();
@@ -407,6 +423,15 @@ export function spawnObstacleAt(x, forcedType) {
     } else if (sc.isJungle) {
       const junglePool = ['boulder', 'boulder', 'mud', 'mud', 'gift', 'ramp', 'trampoline'];
       type = junglePool[Math.floor(Math.random() * junglePool.length)];
+    } else if (sc.isConstruction) {
+      const constPool = ['bricktower', 'bricktower', 'mud', 'gift', 'ramp', 'trampoline'];
+      type = constPool[Math.floor(Math.random() * constPool.length)];
+    } else if (sc.isFireTown) {
+      const firePool = ['campfire', 'campfire', 'hydrant', 'hydrant', 'gift', 'ramp', 'trampoline'];
+      type = firePool[Math.floor(Math.random() * firePool.length)];
+    } else if (sc.isFarm) {
+      const farmPool = ['harvest', 'harvest', 'mud', 'mud', 'gift', 'ramp', 'trampoline'];
+      type = farmPool[Math.floor(Math.random() * farmPool.length)];
     } else {
       const pool = ['car', 'car', 'ramp', 'mud', 'mud', 'trampoline', 'gift'];
       type = pool[Math.floor(Math.random() * pool.length)];
@@ -420,7 +445,10 @@ export function spawnObstacleAt(x, forcedType) {
   }
   obstaclesSinceEduToy += 1;
 
-  if (type === 'car') {
+  const extraOb = createExtraObstacle(type, x);
+  if (extraOb) {
+    state.obstacles.push(extraOb);
+  } else if (type === 'car') {
     const col = pickObstacleColor();
     state.obstacles.push({
       type: 'car',
@@ -666,6 +694,8 @@ export function ensureWorldAhead() {
     ensureSpaceBuddiesAhead();
   } else if (sc.isJungle) {
     ensureJungleAhead();
+  } else if (sc.isConstruction || sc.isFireTown || sc.isFarm) {
+    ensureExtraBuddiesAhead();
   }
 }
 
@@ -716,6 +746,48 @@ export function seedWorldForCurrentScene() {
     state.nextSpawnX += 290;
     spawnObstacleAt(state.nextSpawnX, 'carwash');
     state.nextSpawnX += 320;
+  } else if (sc.isConstruction) {
+    state.extraBuddies = [];
+    state.nextExtraBuddyX = Math.max(220, truck.x + 160);
+    ensureExtraBuddiesAhead();
+    spawnObstacleAt(state.nextSpawnX, 'bricktower');
+    state.nextSpawnX += 270;
+    spawnObstacleAt(state.nextSpawnX, 'ramp');
+    state.nextSpawnX += 270;
+    spawnObstacleAt(state.nextSpawnX, 'bricktower');
+    state.nextSpawnX += 280;
+    spawnObstacleAt(state.nextSpawnX, 'gift');
+    state.nextSpawnX += 290;
+    spawnObstacleAt(state.nextSpawnX, 'carwash');
+    state.nextSpawnX += 310;
+  } else if (sc.isFireTown) {
+    state.extraBuddies = [];
+    state.nextExtraBuddyX = Math.max(220, truck.x + 160);
+    ensureExtraBuddiesAhead();
+    spawnObstacleAt(state.nextSpawnX, 'campfire');
+    state.nextSpawnX += 270;
+    spawnObstacleAt(state.nextSpawnX, 'hydrant');
+    state.nextSpawnX += 270;
+    spawnObstacleAt(state.nextSpawnX, 'campfire');
+    state.nextSpawnX += 280;
+    spawnObstacleAt(state.nextSpawnX, 'gift');
+    state.nextSpawnX += 290;
+    spawnObstacleAt(state.nextSpawnX, 'trampoline');
+    state.nextSpawnX += 310;
+  } else if (sc.isFarm) {
+    state.extraBuddies = [];
+    state.nextExtraBuddyX = Math.max(220, truck.x + 160);
+    ensureExtraBuddiesAhead();
+    spawnObstacleAt(state.nextSpawnX, 'harvest');
+    state.nextSpawnX += 270;
+    spawnObstacleAt(state.nextSpawnX, 'mud');
+    state.nextSpawnX += 270;
+    spawnObstacleAt(state.nextSpawnX, 'harvest');
+    state.nextSpawnX += 280;
+    spawnObstacleAt(state.nextSpawnX, 'carwash');
+    state.nextSpawnX += 290;
+    spawnObstacleAt(state.nextSpawnX, 'gift');
+    state.nextSpawnX += 310;
   } else {
     spawnObstacleAt(state.nextSpawnX, 'car');
     state.nextSpawnX += 280;

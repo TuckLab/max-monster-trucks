@@ -253,6 +253,40 @@ function sanitizeStuntBest(raw) {
   };
 }
 
+export const CUSTOM_TRACK_SLOTS = 3;
+export const BUILDER_BAY_COUNT = 8;
+
+function sanitizeCustomTracks(raw) {
+  const empty = Array.from({ length: CUSTOM_TRACK_SLOTS }, () => null);
+  if (!Array.isArray(raw)) return empty;
+  return empty.map((_, idx) => {
+    const t = raw[idx];
+    if (!t || typeof t !== 'object' || !Array.isArray(t.items)) return null;
+    const seenBays = new Set();
+    const items = t.items
+      .filter((it) => it && typeof it.type === 'string' && Number.isInteger(it.bay) && it.bay >= 0 && it.bay < BUILDER_BAY_COUNT)
+      .filter((it) => {
+        if (seenBays.has(it.bay)) return false;
+        seenBays.add(it.bay);
+        return true;
+      })
+      .map((it) => ({
+        uid: typeof it.uid === 'string' ? it.uid : 'tr_' + idx + '_' + it.bay,
+        type: it.type,
+        bay: it.bay
+      }));
+    if (items.length === 0) return null;
+    return {
+      name: typeof t.name === 'string' && t.name.trim() ? t.name.slice(0, 24) : 'Track #' + (idx + 1),
+      sceneIndex:
+        Number.isInteger(t.sceneIndex) && t.sceneIndex >= 0 && t.sceneIndex < SCENES.length
+          ? t.sceneIndex
+          : 0,
+      items
+    };
+  });
+}
+
 function sanitizeProfile(raw, idx = 0) {
   const avatarPreset = PROFILE_AVATARS[idx % PROFILE_AVATARS.length];
   const validModes = ['free', 'colors', 'counting', 'abcs', 'shapes', 'patterns'];
@@ -280,7 +314,8 @@ function sanitizeProfile(raw, idx = 0) {
     weeklyStats: sanitizeWeeklyStats(raw && raw.weeklyStats),
     stickers: sanitizeStickerBook(raw && raw.stickers),
     unlocks: sanitizeUnlocks(raw && raw.unlocks),
-    stuntBest: sanitizeStuntBest(raw && raw.stuntBest)
+    stuntBest: sanitizeStuntBest(raw && raw.stuntBest),
+    customTracks: sanitizeCustomTracks(raw && raw.customTracks)
   };
 }
 

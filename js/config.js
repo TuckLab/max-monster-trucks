@@ -87,6 +87,7 @@ export const TOPPER_STYLES = [
   { id: 'siren', icon: '🚨', label: 'Siren Light' },
   { id: 'astronaut', icon: '🛸', label: 'Space Dome' },
   { id: 'jungle', icon: '🌴', label: 'Safari Hat' },
+  { id: 'dumpbed', icon: '🚜', label: 'Dump Bed' },
   { id: 'unicorn', icon: '🦄', label: 'Unicorn Horn', rewardId: 'garage_topper_unicorn' },
   { id: 'rainbow', icon: '🌈', label: 'Rainbow Arch', rewardId: 'garage_topper_rainbow' },
   { id: 'trophy', icon: '🏆', label: 'Golden Trophy', rewardId: 'garage_topper_trophy' }
@@ -245,6 +246,60 @@ export const SCENES = [
     isSpace: false,
     isJungle: true,
     gravity: 1280
+  },
+  {
+    id: 'construction',
+    name: 'Construction Zone',
+    icon: '🏗️',
+    skyTop: '#0284c7',
+    skyBottom: '#fef08a',
+    hillFar: '#d97706',
+    hillNear: '#b45309',
+    groundTop: '#f59e0b',
+    dirtMain: '#92400e',
+    dirtDark: '#78350f',
+    isNight: false,
+    isSnow: false,
+    isSpace: false,
+    isJungle: false,
+    isConstruction: true,
+    gravity: 1280
+  },
+  {
+    id: 'firetown',
+    name: 'Fire & Rescue Town',
+    icon: '🚒',
+    skyTop: '#2563eb',
+    skyBottom: '#bae6fd',
+    hillFar: '#60a5fa',
+    hillNear: '#34d399',
+    groundTop: '#94a3b8',
+    dirtMain: '#475569',
+    dirtDark: '#334155',
+    isNight: false,
+    isSnow: false,
+    isSpace: false,
+    isJungle: false,
+    isFireTown: true,
+    gravity: 1280
+  },
+  {
+    id: 'farm',
+    name: 'Farm & Harvest',
+    icon: '🚜',
+    skyTop: '#38bdf8',
+    skyBottom: '#fef9c3',
+    hillFar: '#84cc16',
+    hillNear: '#65a30d',
+    groundTop: '#a3e635',
+    dirtMain: '#a16207',
+    dirtDark: '#713f12',
+    isNight: false,
+    isSnow: false,
+    isSpace: false,
+    isJungle: false,
+    isFarm: true,
+    gravity: 1280
   }
 ];
 
@@ -263,3 +318,19 @@ export const GIFT_TOYS_DEFAULT = ['🦆', '🦖', '🎈', '⭐', '🍭', '🧸',
 export const GIFT_TOYS_SNOW = ['⛄', '🎄', '🦌', '🍪', '🎁', '⭐', '🧸', '🔔'];
 export const GIFT_TOYS_SPACE = ['👽', '🛸', '🚀', '🪐', '⭐', '☄️', '🤖', '🌙'];
 export const GIFT_TOYS_JUNGLE = ['🦖', '🦕', '🥥', '🍌', '🦜', '🐒', '🦋', '🌺'];
+export const GIFT_TOYS_CONSTRUCTION = ['🧱', '🏗️', '🚧', '🔨', '🦺', '🚜', '⭐', '🪛'];
+export const GIFT_TOYS_FIRE = ['🚒', '🐱', '🧯', '💦', '🍡', '🚨', '⭐', '⛑️'];
+export const GIFT_TOYS_FARM = ['🍎', '🌽', '🐄', '🐷', '🐓', '🍓', '🌻', '🚜'];
+
+export const BUILDER_PIECES = [
+  { id: 'ramp', icon: '📐', label: 'Ramp', color: '#f97316' },
+  { id: 'trampoline', icon: '🤸', label: 'Boing Pad', color: '#a855f7' },
+  { id: 'car', icon: '🚗', label: 'Crush Car', color: '#ec4899' },
+  { id: 'bricktower', icon: '🧱', label: 'Brick Tower', color: '#ef4444' },
+  { id: 'mud', icon: '🤎', label: 'Mud Pit', color: '#92400e' },
+  { id: 'carwash', icon: '🫧', label: 'Bubble Wash', color: '#0ea5e9' },
+  { id: 'gift', icon: '🎁', label: 'Gift Box', color: '#eab308' },
+  { id: 'campfire', icon: '🔥', label: 'Campfire', color: '#fb923c' },
+  { id: 'harvest', icon: '🍎', label: 'Farm Crate', color: '#16a34a' },
+  { id: 'bridge', icon: '🌉', label: 'Shape Bridge', color: '#3b82f6' }
+];

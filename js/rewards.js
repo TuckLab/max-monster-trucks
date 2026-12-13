@@ -19,6 +19,9 @@ export const STICKER_CATALOG = [
   { id: 'stk_bronto', emoji: '🦕', name: 'Bronto Friend', category: 'buddies', sound: 'dino', hint: 'Visit Dino Jungle!' },
   { id: 'stk_sunset', emoji: '🌅', name: 'Sunset Rider', category: 'nature', sound: 'chime', hint: 'Visit Sunset Dirt!' },
   { id: 'stk_moon', emoji: '🌙', name: 'Stadium Moon', category: 'space', sound: 'chime', hint: 'Visit Night Stadium!' },
+  { id: 'stk_construction', emoji: '🏗️', name: 'Crane Buddy', category: 'trucks', sound: 'train', hint: 'Visit Construction Zone!' },
+  { id: 'stk_firetown', emoji: '🚒', name: 'Fire Pup', category: 'buddies', sound: 'horn', hint: 'Visit Fire & Rescue Town!' },
+  { id: 'stk_farm', emoji: '🐄', name: 'Farm Cow', category: 'buddies', sound: 'pop', hint: 'Visit Farm & Harvest!' },
 
   // Joyful Play Stickers
   { id: 'stk_smash', emoji: '💥', name: 'Smash Boom', category: 'fun', sound: 'boing', hint: 'Crush 3 obstacles!' },
@@ -189,6 +192,9 @@ function evaluateMilestones(profile) {
     awardSticker('stk_moon', newlyAwarded);
     awardGarageSurprise('garage_trail_sparkles', newlyAwarded);
   }
+  if (m.worldsVisited.includes('construction')) awardSticker('stk_construction', newlyAwarded);
+  if (m.worldsVisited.includes('firetown')) awardSticker('stk_firetown', newlyAwarded);
+  if (m.worldsVisited.includes('farm')) awardSticker('stk_farm', newlyAwarded);
 
   // Play milestones
   if (m.carsCrushed >= 3) awardSticker('stk_smash', newlyAwarded);
