@@ -28,14 +28,14 @@
 
       <div class="top-group">
         <button type="button" id="starBadge" class="star-badge" aria-label="Score" title="Tap for confetti">
-          <span>⭐</span>
+          <span class="star-icon-badge" aria-hidden="true">⭐</span>
           <span id="starCount">0</span>
         </button>
         <div id="bestBadge" class="best-badge" title="Best Score">
-          <span>🏆</span>
+          <span aria-hidden="true">🏆</span>
           <span id="bestCount">0</span>
         </div>
-        <button type="button" id="sceneBtn" class="pill-btn" aria-label="Change Scenery" title="Change World">
+        <button type="button" id="sceneBtn" class="pill-btn" aria-label="Choose World" title="Choose World">
           <span id="sceneIcon">☀️</span>
         </button>
         <button type="button" id="soundBtn" class="pill-btn" aria-label="Mute or Unmute Sound" title="Mute / Unmute">
@@ -60,6 +60,10 @@
     </div>
 
     <div class="control-dock">
+      <button type="button" id="btnBack" class="action-btn btn-back" aria-label="Drive Backward">
+        <span class="action-icon">⬅️</span>
+        <span class="action-label">Back!</span>
+      </button>
       <button type="button" id="btnGo" class="action-btn btn-go" aria-label="Drive Forward">
         <span class="action-icon">💨</span>
         <span class="action-label">Go!</span>
@@ -94,42 +98,70 @@
           <button type="button" id="garageClose" class="garage-close" aria-label="Close Garage">✕</button>
         </div>
 
-        <div class="garage-section">
-          <div class="garage-label">Pick a Truck</div>
-          <div id="presetRow" class="swatch-row"></div>
+        <div class="garage-preview-wrap" id="garagePreviewWrap" title="Tap truck to honk!">
+          <canvas id="garagePreviewCanvas"></canvas>
+          <span class="garage-preview-badge" id="garagePreviewName">Blaze</span>
         </div>
 
-        <div class="garage-section">
-          <div class="garage-label">Truck Size</div>
-          <div id="sizeRow" class="swatch-row cols-3"></div>
+        <div class="modal-body">
+          <div class="garage-section">
+            <div class="garage-label">My Saved Trucks</div>
+            <div id="savedSlotsRow" class="saved-slots-row"></div>
+          </div>
+
+          <div class="garage-section">
+            <div class="garage-label">Pick a Truck</div>
+            <div id="presetRow" class="swatch-row"></div>
+          </div>
+
+          <div class="garage-section">
+            <div class="garage-label">Truck Size</div>
+            <div id="sizeRow" class="swatch-row cols-3"></div>
+          </div>
+
+          <div class="garage-section">
+            <div class="garage-label">Paint Color</div>
+            <div id="colorRow" class="swatch-row"></div>
+          </div>
+
+          <div class="garage-section">
+            <div class="garage-label">Cool Topper</div>
+            <div id="styleRow" class="swatch-row"></div>
+          </div>
+
+          <div class="garage-section">
+            <div class="garage-label">Silly Horn Sound</div>
+            <div id="hornRow" class="swatch-row cols-3"></div>
+          </div>
+
+          <div class="garage-section">
+            <div class="garage-label">Wheel Rims</div>
+            <div id="rimRow" class="swatch-row"></div>
+          </div>
+
+          <div class="garage-section">
+            <div class="garage-label">Truck Eyes</div>
+            <div id="eyesRow" class="swatch-row cols-3"></div>
+          </div>
         </div>
 
-        <div class="garage-section">
-          <div class="garage-label">Paint Color</div>
-          <div id="colorRow" class="swatch-row"></div>
+        <div class="modal-footer">
+          <button type="button" id="garageDone" class="garage-done">Let's Drive! 🏁</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Visual World Picker Modal -->
+    <div id="worldBackdrop" class="garage-backdrop" role="dialog" aria-modal="true" aria-label="Choose a World">
+      <div class="garage-card world-card">
+        <div class="garage-header">
+          <div class="garage-title">🌍 Choose a World</div>
+          <button type="button" id="worldClose" class="garage-close" aria-label="Close World Picker">✕</button>
         </div>
 
-        <div class="garage-section">
-          <div class="garage-label">Cool Topper</div>
-          <div id="styleRow" class="swatch-row"></div>
+        <div class="modal-body">
+          <div id="worldGrid" class="world-grid"></div>
         </div>
-
-        <div class="garage-section">
-          <div class="garage-label">Silly Horn Sound</div>
-          <div id="hornRow" class="swatch-row cols-3"></div>
-        </div>
-
-        <div class="garage-section">
-          <div class="garage-label">Wheel Rims</div>
-          <div id="rimRow" class="swatch-row"></div>
-        </div>
-
-        <div class="garage-section">
-          <div class="garage-label">Truck Eyes</div>
-          <div id="eyesRow" class="swatch-row cols-3"></div>
-        </div>
-
-        <button type="button" id="garageDone" class="garage-done">Let's Drive! 🏁</button>
       </div>
     </div>
 
@@ -141,56 +173,60 @@
           <button type="button" id="parentClose" class="garage-close" aria-label="Close Parent Settings">✕</button>
         </div>
 
-        <div class="garage-section">
-          <div class="garage-label">Child's Name (Personalizes Game &amp; Spelling)</div>
-          <div class="name-input-row">
-            <input type="text" id="childNameInput" class="name-input" maxlength="16" placeholder="Max" autocomplete="off" />
-            <button type="button" id="copyShareBtn" class="share-link-btn" title="Copy personalized link for another parent">🔗 Share</button>
+        <div class="modal-body">
+          <div class="garage-section">
+            <div class="garage-label">Child's Name (Personalizes Game &amp; Spelling)</div>
+            <div class="name-input-row">
+              <input type="text" id="childNameInput" class="name-input" maxlength="16" placeholder="Max" autocomplete="off" />
+              <button type="button" id="copyShareBtn" class="share-link-btn" title="Copy personalized link for another parent">🔗 Share</button>
+            </div>
+          </div>
+
+          <div class="garage-section">
+            <div class="garage-label">Learning Mode (Zero-Fail!)</div>
+            <div id="learningModeGrid" class="mode-grid"></div>
+          </div>
+
+          <div class="garage-section">
+            <div class="garage-label">Sound &amp; Audio</div>
+            <div class="toggle-row">
+              <div class="toggle-info">
+                <div class="toggle-title">🔇 Mute All</div>
+                <div class="toggle-sub">Silences both sound effects and narration</div>
+              </div>
+              <button type="button" id="muteToggleBtn" class="toggle-pill">OFF</button>
+            </div>
+            <div class="toggle-row">
+              <div class="toggle-info">
+                <div class="toggle-title">🎵 Sound Effects</div>
+                <div class="toggle-sub">Engines, horns, jumps, splashes &amp; chimes</div>
+              </div>
+              <button type="button" id="sfxToggleBtn" class="toggle-pill on">ON</button>
+            </div>
+            <div class="toggle-row">
+              <div class="toggle-info">
+                <div class="toggle-title">🗣️ Voice Narration</div>
+                <div class="toggle-sub">Reads numbers, colors, letters &amp; cheers</div>
+              </div>
+              <button type="button" id="voiceToggleBtn" class="toggle-pill on">ON</button>
+            </div>
+          </div>
+
+          <div class="garage-section">
+            <div class="garage-label">Gameplay</div>
+            <div class="toggle-row">
+              <div class="toggle-info">
+                <div class="toggle-title">🎯 Mini-Missions</div>
+                <div class="toggle-sub">Fun world goals with fireworks finale</div>
+              </div>
+              <button type="button" id="missionsToggleBtn" class="toggle-pill">OFF</button>
+            </div>
           </div>
         </div>
 
-        <div class="garage-section">
-          <div class="garage-label">Learning Mode (Zero-Fail!)</div>
-          <div id="learningModeGrid" class="mode-grid"></div>
+        <div class="modal-footer">
+          <button type="button" id="parentDone" class="garage-done">Save &amp; Play! 🏁</button>
         </div>
-
-        <div class="garage-section">
-          <div class="garage-label">Sound &amp; Audio</div>
-          <div class="toggle-row">
-            <div class="toggle-info">
-              <div class="toggle-title">🔇 Mute All</div>
-              <div class="toggle-sub">Silences both sound effects and narration</div>
-            </div>
-            <button type="button" id="muteToggleBtn" class="toggle-pill">OFF</button>
-          </div>
-          <div class="toggle-row">
-            <div class="toggle-info">
-              <div class="toggle-title">🎵 Sound Effects</div>
-              <div class="toggle-sub">Engines, horns, jumps, splashes &amp; chimes</div>
-            </div>
-            <button type="button" id="sfxToggleBtn" class="toggle-pill on">ON</button>
-          </div>
-          <div class="toggle-row">
-            <div class="toggle-info">
-              <div class="toggle-title">🗣️ Voice Narration</div>
-              <div class="toggle-sub">Reads numbers, colors, letters &amp; cheers</div>
-            </div>
-            <button type="button" id="voiceToggleBtn" class="toggle-pill on">ON</button>
-          </div>
-        </div>
-
-        <div class="garage-section">
-          <div class="garage-label">Gameplay</div>
-          <div class="toggle-row">
-            <div class="toggle-info">
-              <div class="toggle-title">🎯 Mini-Missions</div>
-              <div class="toggle-sub">Fun world goals with fireworks finale</div>
-            </div>
-            <button type="button" id="missionsToggleBtn" class="toggle-pill">OFF</button>
-          </div>
-        </div>
-
-        <button type="button" id="parentDone" class="garage-done">Save &amp; Play! 🏁</button>
       </div>
     </div>
   </div>

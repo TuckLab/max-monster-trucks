@@ -2,8 +2,9 @@
 // CANVAS RENDERER (Bright, chunky, adorable cartoon graphics)
 // ============================================================
 
+import { TRUCK_SIZES } from './config.js';
 import { state, truck, customTruck, getCurrentScene } from './state.js';
-import { edu, getActiveLetterTarget } from './edu.js';
+import { edu, getActiveLetterTarget, getTargetHintAlpha } from './edu.js';
 
 function drawStarShape(ctx, cx, cy, spikes, outerR, innerR) {
   let rot = (Math.PI / 2) * 3;
@@ -1721,6 +1722,7 @@ function drawBalloonShapeIcon(ctx, sx, sy, shapeId, r) {
 function drawBalloons(ctx, now) {
   const { W, cameraX } = state;
   const activeLetter = edu.learningMode === 'abcs' ? getActiveLetterTarget() : null;
+  const hintAlpha = getTargetHintAlpha();
 
   for (let i = 0; i < state.balloons.length; i++) {
     const b = state.balloons[i];
@@ -1728,15 +1730,16 @@ function drawBalloons(ctx, now) {
     const sx = b.x - cameraX;
     if (sx < -60 || sx > W + 60) continue;
 
-    // Gentle glowing highlight ring when balloon matches active Learning Mode target!
+    // Gentle glowing highlight ring fades in only after hesitation (6.5s) as scaffolding!
     const isTarget =
       (edu.learningMode === 'colors' && b.colorId === edu.targetColor?.id) ||
       (edu.learningMode === 'abcs' && b.letter === activeLetter) ||
       (edu.learningMode === 'shapes' && b.shapeId === edu.targetShape?.id);
 
-    if (isTarget) {
+    if (isTarget && hintAlpha > 0.01) {
       const pulse = 3 + Math.sin((now || 0) * 7 + b.phase) * 2.5;
       ctx.save();
+      ctx.globalAlpha = hintAlpha;
       ctx.strokeStyle = 'rgba(254, 240, 138, 0.92)';
       ctx.lineWidth = 4;
       ctx.beginPath();
@@ -1853,29 +1856,41 @@ function drawWheel(ctx, wx, wy, radius, rot, rimColor, mudLevel) {
   ctx.restore();
 }
 
-function drawMonsterTruck(ctx, now) {
-  const tDef = customTruck;
+function drawMonsterTruck(ctx, now, previewOpts = null) {
+  const tDef = (previewOpts && previewOpts.truckDef) || customTruck;
   const sc = getCurrentScene();
-  const sx = truck.x - state.cameraX;
-  const sy = truck.y;
+  const isPreview = Boolean(previewOpts);
+  const sx = isPreview ? previewOpts.sx : truck.x - state.cameraX;
+  const sy = isPreview ? previewOpts.sy : truck.y;
+  const groundY = isPreview ? previewOpts.sy : state.groundY;
+  const scale = isPreview ? previewOpts.scale : truck.scale;
+  const angle = isPreview ? (previewOpts.angle || 0) : truck.angle;
+  const suspBounce = isPreview ? (previewOpts.suspBounce || 0) : truck.suspBounce;
+  const honkTimer = isPreview ? (previewOpts.honkTimer || 0) : truck.honkTimer;
+  const headlightFlash = isPreview ? (previewOpts.headlightFlash || 0) : truck.headlightFlash;
+  const mudLevel = isPreview ? 0 : truck.mudLevel;
+  const washTimer = isPreview ? 0 : truck.washTimer;
+  const wheelRot = isPreview ? (previewOpts.wheelRot || 0) : truck.wheelRot;
+  const isBlinking = isPreview ? Boolean(previewOpts.isBlinking) : truck.isBlinking;
+  const happyTimer = isPreview ? (previewOpts.happyTimer || 0) : truck.happyTimer;
 
   ctx.save();
   ctx.translate(sx, sy);
 
-  const heightAboveGround = Math.max(0, state.groundY - sy);
+  const heightAboveGround = Math.max(0, groundY - sy);
   const shadowScale = Math.max(0.35, 1 - heightAboveGround / 280);
   ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
   ctx.beginPath();
-  ctx.ellipse(0, state.groundY - sy + 3, 66 * truck.scale * shadowScale, 10 * shadowScale, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, groundY - sy + 3, 66 * scale * shadowScale, 10 * shadowScale, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.scale(truck.scale, truck.scale);
-  ctx.rotate(truck.angle);
+  ctx.scale(scale, scale);
+  ctx.rotate(angle);
 
-  const bodyLift = -54 + truck.suspBounce;
-  const honkScale = truck.honkTimer > 0 ? 1 + Math.sin(truck.honkTimer * 35) * 0.05 : 1;
+  const bodyLift = -54 + suspBounce;
+  const honkScale = honkTimer > 0 ? 1 + Math.sin(honkTimer * 35) * 0.05 : 1;
 
-  if (sc.isNight || truck.headlightFlash > 0) {
+  if ((!isPreview && sc.isNight) || headlightFlash > 0) {
     ctx.save();
     ctx.translate(68, bodyLift - 4);
     const beamGrad = ctx.createLinearGradient(0, 0, 190, 0);
@@ -2194,8 +2209,8 @@ function drawMonsterTruck(ctx, now) {
   }
 
   // Visible Mud Splatters on the truck body
-  if (truck.mudLevel > 0.08) {
-    ctx.fillStyle = 'rgba(120, 53, 15, ' + Math.min(0.9, truck.mudLevel * 0.95).toFixed(2) + ')';
+  if (mudLevel > 0.08) {
+    ctx.fillStyle = 'rgba(120, 53, 15, ' + Math.min(0.9, mudLevel * 0.95).toFixed(2) + ')';
     const splats = [
       [-46, 6, 12, 7],
       [-12, 10, 15, 7],
@@ -2204,7 +2219,7 @@ function drawMonsterTruck(ctx, now) {
       [46, -4, 10, 6],
       [6, -12, 8, 5]
     ];
-    const visibleCount = Math.max(1, Math.ceil(truck.mudLevel * splats.length));
+    const visibleCount = Math.max(1, Math.ceil(mudLevel * splats.length));
     for (let i = 0; i < visibleCount; i++) {
       const [mx, my, rx, ry] = splats[i];
       ctx.beginPath();
@@ -2247,7 +2262,7 @@ function drawMonsterTruck(ctx, now) {
     ctx.stroke();
   } else {
     eyePositions.forEach((ex) => {
-      if (truck.isBlinking) {
+      if (isBlinking) {
         ctx.strokeStyle = '#1e293b';
         ctx.lineWidth = 3.5;
         ctx.beginPath();
@@ -2261,7 +2276,7 @@ function drawMonsterTruck(ctx, now) {
         drawStarShape(ctx, ex, eyeY, 5, 9, 4);
         ctx.fill();
         ctx.stroke();
-      } else if (truck.happyTimer > 0) {
+      } else if (happyTimer > 0) {
         ctx.strokeStyle = '#1e293b';
         ctx.lineWidth = 3.5;
         ctx.lineCap = 'round';
@@ -2290,7 +2305,7 @@ function drawMonsterTruck(ctx, now) {
   }
 
   // Front Headlight
-  ctx.fillStyle = (sc.isNight || truck.headlightFlash > 0) ? '#fef08a' : '#fde047';
+  ctx.fillStyle = ((!isPreview && sc.isNight) || headlightFlash > 0) ? '#fef08a' : '#fde047';
   ctx.strokeStyle = '#1e293b';
   ctx.lineWidth = 2.5;
   ctx.beginPath();
@@ -2306,7 +2321,7 @@ function drawMonsterTruck(ctx, now) {
   ctx.stroke();
 
   // Squeaky-clean sparkle gleam right after Bubble Wash
-  if (truck.washTimer > 0) {
+  if (washTimer > 0) {
     const twinkle = 0.65 + 0.35 * Math.sin(now * 16);
     ctx.fillStyle = 'rgba(255, 255, 255, ' + twinkle.toFixed(2) + ')';
     drawStarShape(ctx, -45, -30, 4, 10, 3);
@@ -2320,10 +2335,51 @@ function drawMonsterTruck(ctx, now) {
   ctx.restore(); // end body group
 
   // Huge Monster Truck Wheels!
-  drawWheel(ctx, -42, -28, 30, truck.wheelRot, tDef.rimColor, truck.mudLevel);
-  drawWheel(ctx, 42, -28, 30, truck.wheelRot, tDef.rimColor, truck.mudLevel);
+  drawWheel(ctx, -42, -28, 30, wheelRot, tDef.rimColor, mudLevel);
+  drawWheel(ctx, 42, -28, 30, wheelRot, tDef.rimColor, mudLevel);
 
   ctx.restore();
+}
+
+export function renderTruckPreview(previewCtx, w, h, now, opts = {}) {
+  const sc = getCurrentScene();
+  previewCtx.save();
+  previewCtx.clearRect(0, 0, w, h);
+
+  // Mini themed sky & ground backdrop matching the active world!
+  const skyGrad = previewCtx.createLinearGradient(0, 0, 0, h * 0.78);
+  skyGrad.addColorStop(0, sc.skyTop);
+  skyGrad.addColorStop(1, sc.skyBottom);
+  previewCtx.fillStyle = skyGrad;
+  previewCtx.fillRect(0, 0, w, h);
+
+  const groundY = Math.round(h * 0.84);
+  previewCtx.fillStyle = sc.groundTop;
+  previewCtx.fillRect(0, groundY - 4, w, 10);
+  previewCtx.fillStyle = sc.dirtMain;
+  previewCtx.fillRect(0, groundY + 4, w, h - groundY);
+
+  const sizeDef = TRUCK_SIZES.find((s) => s.id === customTruck.size) || TRUCK_SIZES[1];
+  const basePreviewScale = Math.min(0.76, (h / 138) * 0.68);
+  // Keep Mini/Normal/Mega visibly distinct while always fitting comfortably inside the stage!
+  const sizeFactor = sizeDef.id === 'mini' ? 0.78 : (sizeDef.id === 'mega' ? 1.15 : 0.96);
+  const scale = basePreviewScale * sizeFactor;
+  const idleBob = Math.sin(now * 4.5) * 1.6;
+  const bounce = (opts.bounce || 0) + idleBob;
+
+  drawMonsterTruck(previewCtx, now, {
+    sx: w * 0.5,
+    sy: groundY,
+    scale,
+    suspBounce: bounce,
+    wheelRot: now * 1.4,
+    isBlinking: truck.isBlinking,
+    happyTimer: opts.happyTimer || 0,
+    honkTimer: opts.honkTimer || 0,
+    headlightFlash: opts.headlightFlash || 0
+  });
+
+  previewCtx.restore();
 }
 
 function drawAmbientSnow(ctx) {
@@ -2387,17 +2443,23 @@ function drawParticles(ctx) {
 
 function drawFloatingTexts(ctx) {
   ctx.save();
-  ctx.font = '900 22px ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
+  const baseFontSize = state.W < 430 ? 18 : 22;
+  ctx.font = '900 ' + baseFontSize + 'px ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
   ctx.textAlign = 'center';
+  const margin = 14;
   for (let i = 0; i < state.floatingTexts.length; i++) {
     const ft = state.floatingTexts[i];
-    const sx = ft.x - state.cameraX;
+    const measuredW = ctx.measureText(ft.text).width;
+    const halfW = Math.min(state.W * 0.46, measuredW * 0.5);
+    const rawSx = ft.x - state.cameraX;
+    const sx = Math.max(halfW + margin, Math.min(state.W - halfW - margin, rawSx));
+    const sy = Math.max(66, ft.y);
     ctx.globalAlpha = Math.max(0, Math.min(1, ft.life * 1.3));
     ctx.lineWidth = 5;
     ctx.strokeStyle = '#1e293b';
-    ctx.strokeText(ft.text, sx, ft.y);
+    ctx.strokeText(ft.text, sx, sy);
     ctx.fillStyle = ft.color;
-    ctx.fillText(ft.text, sx, ft.y);
+    ctx.fillText(ft.text, sx, sy);
   }
   ctx.restore();
 }

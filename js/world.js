@@ -291,6 +291,26 @@ export function spawnComet() {
   });
 }
 
+export function getBalloonSkyBounds(groundY = state.groundY, H = state.H) {
+  const topSafe = H < 360 ? 52 : 84;
+  const maxY = Math.max(topSafe + 24, groundY - 64);
+  return { minY: topSafe, maxY };
+}
+
+export function clampBalloonsToViewport(prevGroundY, prevH) {
+  const oldBounds = getBalloonSkyBounds(prevGroundY || state.groundY, prevH || state.H);
+  const newBounds = getBalloonSkyBounds(state.groundY, state.H);
+  const oldSpan = Math.max(1, oldBounds.maxY - oldBounds.minY);
+  const newSpan = Math.max(1, newBounds.maxY - newBounds.minY);
+
+  for (let i = 0; i < state.balloons.length; i++) {
+    const b = state.balloons[i];
+    const ratio = Math.max(0, Math.min(1, (b.baseY - oldBounds.minY) / oldSpan));
+    b.baseY = newBounds.minY + ratio * newSpan;
+    b.y = Math.max(newBounds.minY - 8, Math.min(newBounds.maxY + 8, b.baseY));
+  }
+}
+
 export function spawnObstacleAt(x, forcedType) {
   const sc = getCurrentScene();
   let type = forcedType;
@@ -428,15 +448,18 @@ export function spawnObstacleAt(x, forcedType) {
     });
   }
 
-  // Spawn reachable mid-air AND high sky balloons with Educational properties!
+  // Spawn reachable mid-air AND high sky balloons cleanly inside the visible sky band!
   if (type !== 'carwash' && Math.random() < 0.85) {
+    const { minY, maxY } = getBalloonSkyBounds();
+    const span = maxY - minY;
     const count = Math.random() < 0.55 ? 2 : 1;
     for (let i = 0; i < count; i++) {
       const eduProps = pickBalloonEduProps(i === 0);
+      const midY = minY + span * (0.45 + Math.random() * 0.42);
       state.balloons.push({
         x: x + i * 50 - 15,
-        baseY: state.groundY - 145 - Math.random() * 70,
-        y: state.groundY - 165,
+        baseY: midY,
+        y: midY,
         r: 23 + Math.random() * 6,
         color: eduProps.colorHex,
         colorId: eduProps.colorId,
@@ -450,10 +473,11 @@ export function spawnObstacleAt(x, forcedType) {
     }
     if (Math.random() < 0.65) {
       const eduProps = pickBalloonEduProps(false);
+      const highY = minY + span * (0.08 + Math.random() * 0.28);
       state.balloons.push({
         x: x + 20,
-        baseY: Math.max(95, state.groundY - 255 - Math.random() * 55),
-        y: Math.max(95, state.groundY - 265),
+        baseY: highY,
+        y: highY,
         r: 27,
         color: edu.learningMode === 'colors' ? eduProps.colorHex : '#facc15',
         colorId: edu.learningMode === 'colors' ? eduProps.colorId : 'yellow',

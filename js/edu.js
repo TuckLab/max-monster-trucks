@@ -86,6 +86,8 @@ function loadMode() {
   return 'free';
 }
 
+export const TARGET_HINT_DELAY = 6.5;
+
 export const edu = {
   childName: loadInitialName(),
   learningMode: loadMode(),
@@ -107,6 +109,9 @@ export const edu = {
   // Shapes mode
   targetShape: EDU_SHAPES[1], // Star
 
+  // Delayed hint scaffolding timer (seconds since current target became active)
+  targetIdleTime: 0,
+
   // Active Mini-Mission
   mission: null,
 
@@ -117,6 +122,32 @@ export const edu = {
 
   lastVocabSpokenAt: 0
 };
+
+let nextPromptTimer = null;
+
+export function cancelScheduledPrompt() {
+  if (nextPromptTimer) {
+    clearTimeout(nextPromptTimer);
+    nextPromptTimer = null;
+  }
+}
+
+export function resetTargetIdle() {
+  edu.targetIdleTime = 0;
+}
+
+export function tickEduIdle(dt) {
+  if (edu.learningMode === 'colors' || edu.learningMode === 'abcs' || edu.learningMode === 'shapes') {
+    edu.targetIdleTime += dt;
+  } else {
+    edu.targetIdleTime = 0;
+  }
+}
+
+export function getTargetHintAlpha() {
+  if (edu.targetIdleTime < TARGET_HINT_DELAY) return 0;
+  return Math.min(1, (edu.targetIdleTime - TARGET_HINT_DELAY) / 1.0);
+}
 
 function rebuildNameLetters() {
   const letters = edu.childName
@@ -161,6 +192,28 @@ export function speak(text, opts = {}) {
   } catch (e) {}
 }
 
+export function scheduleFollowUpSpeech(text, delayMs = 1450) {
+  cancelScheduledPrompt();
+  if (!text || !edu.voiceEnabled || isMuted()) return;
+  let retries = 0;
+  const attempt = () => {
+    nextPromptTimer = null;
+    if (!edu.voiceEnabled || isMuted()) return;
+    if (
+      typeof window !== 'undefined' &&
+      'speechSynthesis' in window &&
+      window.speechSynthesis.speaking &&
+      retries < 8
+    ) {
+      retries += 1;
+      nextPromptTimer = setTimeout(attempt, 260);
+      return;
+    }
+    speak(text);
+  };
+  nextPromptTimer = setTimeout(attempt, delayMs);
+}
+
 export function speakVocab(text) {
   // Gentle cause-and-effect vocabulary callouts during Free Play when Voice is on
   if (edu.learningMode !== 'free') return;
@@ -187,6 +240,8 @@ export function setChildName(rawName) {
 
 export function setLearningMode(modeId, announce = true) {
   if (!LEARNING_MODES.some((m) => m.id === modeId)) modeId = 'free';
+  cancelScheduledPrompt();
+  resetTargetIdle();
   edu.learningMode = modeId;
   try {
     localStorage.setItem(STORAGE_KEYS.mode, modeId);
@@ -213,10 +268,13 @@ export function setVoiceEnabled(enabled) {
   try {
     localStorage.setItem(STORAGE_KEYS.voice, String(edu.voiceEnabled));
   } catch (e) {}
-  if (!edu.voiceEnabled && typeof window !== 'undefined' && 'speechSynthesis' in window) {
-    try {
-      window.speechSynthesis.cancel();
-    } catch (e) {}
+  if (!edu.voiceEnabled) {
+    cancelScheduledPrompt();
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch (e) {}
+    }
   }
 }
 
@@ -256,6 +314,7 @@ export function pickNextTargetColor(announce = true) {
   const prev = edu.targetColor ? edu.targetColor.id : null;
   const choices = EDU_COLORS.filter((c) => c.id !== prev);
   edu.targetColor = choices[Math.floor(Math.random() * choices.length)];
+  resetTargetIdle();
   notifyHud();
   if (announce) {
     speak('Find ' + edu.targetColor.name + '!');
@@ -266,6 +325,7 @@ export function pickNextTargetShape(announce = true) {
   const prev = edu.targetShape ? edu.targetShape.id : null;
   const choices = EDU_SHAPES.filter((s) => s.id !== prev);
   edu.targetShape = choices[Math.floor(Math.random() * choices.length)];
+  resetTargetIdle();
   notifyHud();
   if (announce) {
     speak('Find the ' + edu.targetShape.name + '!');
@@ -322,6 +382,7 @@ export function pickObstacleColor() {
 }
 
 export function announceCurrentPrompt() {
+  cancelScheduledPrompt();
   if (edu.learningMode === 'colors' && edu.targetColor) {
     speak('Find ' + edu.targetColor.name + ', ' + edu.childName + '!');
   } else if (edu.learningMode === 'counting') {
@@ -356,6 +417,7 @@ export function handleColorHit(colorId, x, y) {
   if (!col) return;
 
   if (col.id === edu.targetColor.id) {
+    cancelScheduledPrompt();
     playChimeSound();
     triggerBonusCelebration(
       x,
@@ -365,6 +427,7 @@ export function handleColorHit(colorId, x, y) {
       'Yay! ' + col.name + '! Way to go, ' + edu.childName + '!'
     );
     pickNextTargetColor(false);
+    scheduleFollowUpSpeech('Now find ' + edu.targetColor.name + '!', 1450);
   } else {
     // Still positive & educational — gently name the color they popped!
     speak(col.name + '!', { priority: 'low' });
@@ -387,6 +450,7 @@ export function handleCountingHit(x, y) {
   });
 
   if (n >= 10) {
+    cancelScheduledPrompt();
     playChimeSound();
     triggerBonusCelebration(
       truck.x,
@@ -407,6 +471,8 @@ export function handleLetterPop(letter, x, y) {
   const target = getActiveLetterTarget();
 
   if (letter === target) {
+    cancelScheduledPrompt();
+    resetTargetIdle();
     playChimeSound();
     if (edu.abcPhase === 'name') {
       edu.abcNameIdx += 1;
@@ -420,6 +486,7 @@ export function handleLetterPop(letter, x, y) {
         );
         edu.abcPhase = 'alphabet';
         edu.abcAlphaIdx = 0;
+        scheduleFollowUpSpeech('Now find the letter ' + getActiveLetterTarget() + '!', 1850);
       } else {
         const nextL = edu.abcNameLetters[edu.abcNameIdx];
         triggerBonusCelebration(
@@ -437,6 +504,11 @@ export function handleLetterPop(letter, x, y) {
         edu.abcNameIdx = 0;
       }
       triggerBonusCelebration(x, y - 26, letter + '! YAY! ⭐', 10, letter + '! Awesome!');
+      const nextFollowUp =
+        edu.abcPhase === 'name'
+          ? "Let's spell " + edu.childName + '! Find ' + getActiveLetterTarget() + '!'
+          : 'Now find the letter ' + getActiveLetterTarget() + '!';
+      scheduleFollowUpSpeech(nextFollowUp, 1300);
     }
     notifyHud();
   } else {
@@ -450,6 +522,7 @@ export function handleShapePop(shapeId, x, y) {
   if (!sh) return;
 
   if (sh.id === edu.targetShape.id) {
+    cancelScheduledPrompt();
     playChimeSound();
     triggerBonusCelebration(
       x,
@@ -459,6 +532,7 @@ export function handleShapePop(shapeId, x, y) {
       'Yay! ' + sh.name + '! Great job, ' + edu.childName + '!'
     );
     pickNextTargetShape(false);
+    scheduleFollowUpSpeech('Now find the ' + edu.targetShape.name + '!', 1450);
   } else {
     speak(sh.name + '!', { priority: 'low' });
   }
@@ -525,6 +599,7 @@ export function recordMissionEvent(eventType) {
 
   edu.mission.progress += 1;
   if (edu.mission.progress >= edu.mission.goal) {
+    cancelScheduledPrompt();
     playChimeSound();
     triggerBonusCelebration(
       truck.x,
@@ -534,6 +609,9 @@ export function recordMissionEvent(eventType) {
       'Mission complete! Amazing job, ' + edu.childName + '!'
     );
     pickNextMission(false);
+    if (edu.mission) {
+      scheduleFollowUpSpeech('Next goal! ' + edu.mission.spokenPrompt, 1950);
+    }
   } else {
     notifyHud();
   }

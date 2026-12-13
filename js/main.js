@@ -12,7 +12,19 @@ import {
   HORN_STYLES,
   SCENES
 } from './config.js';
-import { state, truck, customTruck, input, getCurrentScene } from './state.js';
+import {
+  state,
+  truck,
+  customTruck,
+  savedTruckSlots,
+  SAVED_SLOT_COUNT,
+  input,
+  getCurrentScene,
+  saveCustomTruckState,
+  saveSceneIndex,
+  saveTruckToSlot,
+  applySavedTruckSlot
+} from './state.js';
 import {
   isSfxEnabled,
   setSfxEnabled,
@@ -47,10 +59,12 @@ import {
   refreshActiveBalloonsForEdu,
   summonSantaSleigh,
   summonUfo,
-  spawnComet
+  spawnComet,
+  clampBalloonsToViewport
 } from './world.js';
 import {
   triggerDriveBurst,
+  triggerReverseBurst,
   triggerJump,
   triggerBlastOff,
   triggerHonk,
@@ -58,7 +72,7 @@ import {
   triggerSmashDrop,
   update
 } from './physics.js';
-import { render } from './renderer.js';
+import { render, renderTruckPreview } from './renderer.js';
 import {
   edu,
   LEARNING_MODES,
@@ -105,6 +119,11 @@ const customizeBtn = document.getElementById('customizeBtn');
 const garageBackdrop = document.getElementById('garageBackdrop');
 const garageClose = document.getElementById('garageClose');
 const garageDone = document.getElementById('garageDone');
+const garagePreviewWrap = document.getElementById('garagePreviewWrap');
+const garagePreviewCanvas = document.getElementById('garagePreviewCanvas');
+const garagePreviewCtx = garagePreviewCanvas ? garagePreviewCanvas.getContext('2d') : null;
+const garagePreviewName = document.getElementById('garagePreviewName');
+const savedSlotsRow = document.getElementById('savedSlotsRow');
 const presetRow = document.getElementById('presetRow');
 const sizeRow = document.getElementById('sizeRow');
 const colorRow = document.getElementById('colorRow');
@@ -112,12 +131,18 @@ const styleRow = document.getElementById('styleRow');
 const hornRow = document.getElementById('hornRow');
 const rimRow = document.getElementById('rimRow');
 const eyesRow = document.getElementById('eyesRow');
+
+const worldBackdrop = document.getElementById('worldBackdrop');
+const worldClose = document.getElementById('worldClose');
+const worldGrid = document.getElementById('worldGrid');
+
 const sceneBtn = document.getElementById('sceneBtn');
 const sceneIcon = document.getElementById('sceneIcon');
 const soundBtn = document.getElementById('soundBtn');
 const soundIcon = document.getElementById('soundIcon');
 const welcomeBanner = document.getElementById('welcome-banner');
 
+const btnBack = document.getElementById('btnBack');
 const btnGo = document.getElementById('btnGo');
 const btnJump = document.getElementById('btnJump');
 const btnBlast = document.getElementById('btnBlast');
@@ -136,6 +161,14 @@ state.onStarsChanged = (stars, best) => {
   starBadgeEl.classList.add('pop');
 };
 
+function syncModalOpenState() {
+  state.modalOpen = Boolean(
+    (garageBackdrop && garageBackdrop.classList.contains('open')) ||
+    (parentBackdrop && parentBackdrop.classList.contains('open')) ||
+    (worldBackdrop && worldBackdrop.classList.contains('open'))
+  );
+}
+
 // ------------------------------------------------------------
 // CHILD NAME PERSONALIZATION & EDUCATIONAL HUD
 // ------------------------------------------------------------
@@ -150,6 +183,9 @@ function applyChildNameToDOM(name) {
   // Update King [Name] preset button tooltip if built
   const kingBtn = presetRow && presetRow.children[5];
   if (kingBtn) kingBtn.title = 'King ' + name;
+  if (garagePreviewName && state.truckIndex === 5) {
+    garagePreviewName.textContent = customTruck.name;
+  }
 }
 
 function renderEduHud() {
@@ -320,6 +356,7 @@ function openParentSettings() {
   ensureAudio();
   syncParentModalUI();
   parentBackdrop.classList.add('open');
+  syncModalOpenState();
   playPopSound(3);
 }
 
@@ -328,6 +365,7 @@ function closeParentSettings() {
     setChildName(childNameInput.value);
   }
   parentBackdrop.classList.remove('open');
+  syncModalOpenState();
   refreshActiveBalloonsForEdu();
   renderEduHud();
   playChimeSound();
@@ -463,12 +501,55 @@ if (missionsToggleBtn) {
 }
 
 // ------------------------------------------------------------
-// GARAGE & TRUCK SWITCHING
+// GARAGE, LIVE PREVIEW, SAVED SLOTS & TRUCK SWITCHING
 // ------------------------------------------------------------
+const garagePreviewState = {
+  bounce: 0,
+  bounceVel: 0,
+  happyTimer: 0,
+  honkTimer: 0,
+  headlightFlash: 0
+};
+
+function nudgeGaragePreview(honk = false) {
+  garagePreviewState.bounceVel = -165;
+  garagePreviewState.happyTimer = 0.85;
+  if (honk) {
+    garagePreviewState.honkTimer = 0.5;
+    garagePreviewState.headlightFlash = 0.6;
+  }
+}
+
+function stepAndRenderGaragePreview(dt, now) {
+  if (!garagePreviewCanvas || !garagePreviewCtx || !garageBackdrop.classList.contains('open')) return;
+  const rect = garagePreviewCanvas.getBoundingClientRect();
+  if (rect.width < 10 || rect.height < 10) return;
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const targetW = Math.floor(rect.width * dpr);
+  const targetH = Math.floor(rect.height * dpr);
+  if (garagePreviewCanvas.width !== targetW || garagePreviewCanvas.height !== targetH) {
+    garagePreviewCanvas.width = targetW;
+    garagePreviewCanvas.height = targetH;
+  }
+  garagePreviewCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  // Spring suspension bounce for live preview delight
+  const acc = -150 * garagePreviewState.bounce - 10 * garagePreviewState.bounceVel;
+  garagePreviewState.bounceVel += acc * dt;
+  garagePreviewState.bounce += garagePreviewState.bounceVel * dt;
+  if (garagePreviewState.happyTimer > 0) garagePreviewState.happyTimer = Math.max(0, garagePreviewState.happyTimer - dt);
+  if (garagePreviewState.honkTimer > 0) garagePreviewState.honkTimer = Math.max(0, garagePreviewState.honkTimer - dt);
+  if (garagePreviewState.headlightFlash > 0) garagePreviewState.headlightFlash = Math.max(0, garagePreviewState.headlightFlash - dt);
+
+  renderTruckPreview(garagePreviewCtx, rect.width, rect.height, now, garagePreviewState);
+}
+
 function hideWelcome() {
   if (!state.interacted) {
     state.interacted = true;
-    welcomeBanner.classList.add('hidden');
+    if (welcomeBanner) welcomeBanner.classList.add('hidden');
+    if (gameTitleEl) gameTitleEl.classList.add('hidden');
   }
 }
 
@@ -483,13 +564,19 @@ function applyPresetToCustom(idx) {
   customTruck.style = p.style;
 }
 
+function syncTopTruckButtons() {
+  truckBtns.forEach((btn, i) => btn.classList.toggle('active', i === state.truckIndex));
+}
+
 function switchTruck(idx) {
   hideWelcome();
   ensureAudio();
   state.truckIndex = idx;
   applyPresetToCustom(idx);
-  truckBtns.forEach((btn, i) => btn.classList.toggle('active', i === idx));
+  saveCustomTruckState();
+  syncTopTruckButtons();
   syncGarageSelection();
+  nudgeGaragePreview(false);
   truck.suspVel -= 220;
   truck.happyTimer = 1.0;
   playChimeSound();
@@ -508,12 +595,17 @@ function openGarage() {
   hideWelcome();
   ensureAudio();
   syncGarageSelection();
+  renderSavedSlotsUI();
   garageBackdrop.classList.add('open');
+  syncModalOpenState();
+  nudgeGaragePreview(false);
   playPopSound(2);
 }
 
 function closeGarage() {
   garageBackdrop.classList.remove('open');
+  syncModalOpenState();
+  saveCustomTruckState();
   truck.suspVel -= 180;
   truck.happyTimer = 1.0;
   playChimeSound();
@@ -521,12 +613,91 @@ function closeGarage() {
 }
 
 function applyTruckScale() {
-  const baseScale = state.W < 480 ? 0.84 : 1.05;
+  const widthScale = state.W < 480 ? 0.84 : 1.05;
+  const heightCap = state.H < 340 ? Math.max(0.68, state.H / 345) : 1.05;
+  const baseScale = Math.min(widthScale, heightCap);
   const sizeDef = TRUCK_SIZES.find((s) => s.id === customTruck.size) || TRUCK_SIZES[1];
   truck.scale = baseScale * sizeDef.mult;
 }
 
+function getTopperIcon(styleId) {
+  const found = TOPPER_STYLES.find((s) => s.id === styleId);
+  return found ? found.icon : '🚚';
+}
+
+function renderSavedSlotsUI() {
+  if (!savedSlotsRow) return;
+  savedSlotsRow.innerHTML = '';
+
+  for (let i = 0; i < SAVED_SLOT_COUNT; i++) {
+    const snap = savedTruckSlots[i];
+    const card = document.createElement('div');
+    card.className = 'saved-slot-card' + (snap ? ' filled' : '');
+
+    const loadBtn = document.createElement('button');
+    loadBtn.type = 'button';
+    loadBtn.className = 'saved-slot-load';
+
+    if (snap) {
+      const dot = document.createElement('span');
+      dot.className = 'saved-slot-dot';
+      dot.style.background = snap.bodyMain;
+      dot.textContent = getTopperIcon(snap.style);
+      const label = document.createElement('span');
+      label.textContent = '#' + (i + 1);
+      loadBtn.appendChild(dot);
+      loadBtn.appendChild(label);
+      loadBtn.title = 'Load Saved Truck #' + (i + 1);
+      loadBtn.setAttribute('aria-label', 'Load Saved Truck ' + (i + 1));
+      loadBtn.addEventListener('click', () => {
+        ensureAudio();
+        if (applySavedTruckSlot(i)) {
+          applyTruckScale();
+          syncTopTruckButtons();
+          syncGarageSelection();
+          nudgeGaragePreview(true);
+          playChimeSound();
+        }
+      });
+
+      const saveBtn = document.createElement('button');
+      saveBtn.type = 'button';
+      saveBtn.className = 'saved-slot-save';
+      saveBtn.textContent = '💾';
+      saveBtn.title = 'Overwrite Slot #' + (i + 1);
+      saveBtn.setAttribute('aria-label', 'Save Current Truck to Slot ' + (i + 1));
+      saveBtn.addEventListener('click', () => {
+        ensureAudio();
+        saveTruckToSlot(i);
+        nudgeGaragePreview(false);
+        playPopSound(3);
+        renderSavedSlotsUI();
+      });
+
+      card.appendChild(loadBtn);
+      card.appendChild(saveBtn);
+    } else {
+      loadBtn.textContent = '➕ Save #' + (i + 1);
+      loadBtn.title = 'Save Current Truck to Slot #' + (i + 1);
+      loadBtn.setAttribute('aria-label', 'Save Current Truck to Slot ' + (i + 1));
+      loadBtn.addEventListener('click', () => {
+        ensureAudio();
+        saveTruckToSlot(i);
+        nudgeGaragePreview(false);
+        playChimeSound();
+        renderSavedSlotsUI();
+      });
+      card.appendChild(loadBtn);
+    }
+
+    savedSlotsRow.appendChild(card);
+  }
+}
+
 function syncGarageSelection() {
+  if (garagePreviewName) {
+    garagePreviewName.textContent = customTruck.name;
+  }
   presetRow.querySelectorAll('.swatch-btn').forEach((b, i) => {
     b.classList.toggle('selected', i === state.truckIndex);
   });
@@ -562,6 +733,7 @@ function buildGarageUI() {
     btn.style.background = t.bodyMain;
     btn.textContent = presetIcons[idx] || '🚚';
     btn.title = t.name;
+    btn.setAttribute('aria-label', t.name);
     btn.addEventListener('click', () => {
       switchTruck(idx);
     });
@@ -580,7 +752,9 @@ function buildGarageUI() {
         ensureAudio();
         customTruck.size = sz.id;
         applyTruckScale();
+        saveCustomTruckState();
         truck.suspVel -= 150;
+        nudgeGaragePreview(false);
         playPopSound(idx + 1);
         syncGarageSelection();
       });
@@ -601,6 +775,8 @@ function buildGarageUI() {
       customTruck.bodyMain = c.main;
       customTruck.bodyDark = c.dark;
       customTruck.accent = c.accent;
+      saveCustomTruckState();
+      nudgeGaragePreview(false);
       playPopSound(1);
       syncGarageSelection();
     });
@@ -619,6 +795,8 @@ function buildGarageUI() {
     btn.addEventListener('click', () => {
       ensureAudio();
       customTruck.style = s.id;
+      saveCustomTruckState();
+      nudgeGaragePreview(false);
       playPopSound(2);
       syncGarageSelection();
     });
@@ -636,6 +814,8 @@ function buildGarageUI() {
     btn.addEventListener('click', () => {
       ensureAudio();
       customTruck.horn = h.id;
+      saveCustomTruckState();
+      nudgeGaragePreview(true);
       playHonkSound(state.truckIndex, h.id);
       syncGarageSelection();
     });
@@ -646,13 +826,17 @@ function buildGarageUI() {
   RIM_COLORS.forEach((r) => {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'swatch-btn';
+    btn.className = 'swatch-btn' + (r.id === '#f8fafc' ? ' light-swatch' : '');
     btn.dataset.rim = r.id;
     btn.style.background = r.bg;
     btn.textContent = r.icon;
+    btn.title = r.label || r.id;
+    btn.setAttribute('aria-label', r.label || 'Wheel Rims');
     btn.addEventListener('click', () => {
       ensureAudio();
       customTruck.rimColor = r.id;
+      saveCustomTruckState();
+      nudgeGaragePreview(false);
       playPopSound(3);
       syncGarageSelection();
     });
@@ -669,22 +853,89 @@ function buildGarageUI() {
     btn.addEventListener('click', () => {
       ensureAudio();
       customTruck.eyes = ey.id;
+      saveCustomTruckState();
+      nudgeGaragePreview(false);
       playPopSound(2);
       syncGarageSelection();
     });
     eyesRow.appendChild(btn);
   });
 
+  renderSavedSlotsUI();
   syncGarageSelection();
 }
 
-function cycleScene() {
+// ------------------------------------------------------------
+// VISUAL WORLD PICKER MODAL
+// ------------------------------------------------------------
+function syncSceneButtonUI() {
+  const sc = getCurrentScene();
+  if (sceneIcon) sceneIcon.textContent = sc.icon;
+  if (sceneBtn) sceneBtn.title = 'World: ' + sc.name;
+  if (worldGrid) {
+    worldGrid.querySelectorAll('.world-tile').forEach((tile, idx) => {
+      tile.classList.toggle('selected', idx === state.sceneIndex);
+    });
+  }
+}
+
+function buildWorldPickerUI() {
+  if (!worldGrid) return;
+  worldGrid.innerHTML = '';
+  SCENES.forEach((sc, idx) => {
+    const tile = document.createElement('button');
+    tile.type = 'button';
+    tile.className = 'world-tile';
+    tile.style.background = 'linear-gradient(180deg, ' + sc.skyTop + ' 0%, ' + sc.skyBottom + ' 76%)';
+    tile.setAttribute('aria-label', 'Play in ' + sc.name);
+
+    const ground = document.createElement('span');
+    ground.className = 'world-tile-ground';
+    ground.style.background = sc.dirtMain;
+    ground.style.borderTop = '5px solid ' + sc.groundTop;
+
+    const icon = document.createElement('span');
+    icon.className = 'world-tile-icon';
+    icon.textContent = sc.icon;
+
+    const name = document.createElement('span');
+    name.className = 'world-tile-name';
+    name.textContent = sc.name;
+
+    tile.appendChild(ground);
+    tile.appendChild(icon);
+    tile.appendChild(name);
+
+    tile.addEventListener('click', () => {
+      selectScene(idx);
+      closeWorldPicker();
+    });
+    worldGrid.appendChild(tile);
+  });
+  syncSceneButtonUI();
+}
+
+function openWorldPicker() {
   hideWelcome();
   ensureAudio();
-  state.sceneIndex = (state.sceneIndex + 1) % SCENES.length;
+  syncSceneButtonUI();
+  if (worldBackdrop) worldBackdrop.classList.add('open');
+  syncModalOpenState();
+  playPopSound(2);
+}
+
+function closeWorldPicker() {
+  if (worldBackdrop) worldBackdrop.classList.remove('open');
+  syncModalOpenState();
+}
+
+function selectScene(idx) {
+  hideWelcome();
+  ensureAudio();
+  state.sceneIndex = ((idx % SCENES.length) + SCENES.length) % SCENES.length;
+  saveSceneIndex();
   const sc = getCurrentScene();
-  sceneIcon.textContent = sc.icon;
-  sceneBtn.title = 'World: ' + sc.name;
+  syncSceneButtonUI();
   seedWorldForCurrentScene();
 
   if (sc.isSnow) {
@@ -713,9 +964,11 @@ function cycleScene() {
 }
 
 function resize() {
+  const prevGroundY = state.groundY;
+  const prevH = state.H;
   const rect = wrap.getBoundingClientRect();
   state.W = Math.max(320, rect.width);
-  state.H = Math.max(240, rect.height);
+  state.H = Math.max(200, rect.height);
   state.dpr = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = Math.floor(state.W * state.dpr);
   canvas.height = Math.floor(state.H * state.dpr);
@@ -725,6 +978,13 @@ function resize() {
   applyTruckScale();
   if (truck.onGround) {
     truck.y = state.groundY;
+  }
+  clampBalloonsToViewport(prevGroundY, prevH);
+  if (state.santaSleigh.active) {
+    state.santaSleigh.y = Math.max(58, Math.min(state.groundY - 90, state.H * 0.21));
+  }
+  if (state.ufo.active) {
+    state.ufo.y = Math.max(58, Math.min(state.groundY - 90, state.H * 0.22));
   }
 }
 
@@ -1137,6 +1397,19 @@ function bindHoldButton(el, onDown, onUp) {
   el.addEventListener('pointerleave', release);
 }
 
+if (btnBack) {
+  bindHoldButton(
+    btnBack,
+    () => {
+      input.holdingReverse = true;
+      triggerReverseBurst();
+    },
+    () => {
+      input.holdingReverse = false;
+    }
+  );
+}
+
 bindHoldButton(
   btnGo,
   () => {
@@ -1160,12 +1433,26 @@ garageDone.addEventListener('click', closeGarage);
 garageBackdrop.addEventListener('click', (e) => {
   if (e.target === garageBackdrop) closeGarage();
 });
+if (garagePreviewWrap) {
+  garagePreviewWrap.addEventListener('click', () => {
+    ensureAudio();
+    playHonkSound(state.truckIndex, customTruck.horn);
+    nudgeGaragePreview(true);
+  });
+}
+
+if (worldClose) worldClose.addEventListener('click', closeWorldPicker);
+if (worldBackdrop) {
+  worldBackdrop.addEventListener('click', (e) => {
+    if (e.target === worldBackdrop) closeWorldPicker();
+  });
+}
 
 truckBtns.forEach((btn, idx) => {
   btn.addEventListener('click', () => switchTruck(idx));
 });
 
-sceneBtn.addEventListener('click', cycleScene);
+sceneBtn.addEventListener('click', openWorldPicker);
 
 soundBtn.addEventListener('click', () => {
   const effectivelySilent = isMuted() || (!isSfxEnabled() && !edu.voiceEnabled);
@@ -1202,6 +1489,7 @@ window.addEventListener('keydown', (e) => {
   } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
     hideWelcome();
     input.holdingLeft = true;
+    triggerReverseBurst();
   } else if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
     e.preventDefault();
     hideWelcome();
@@ -1234,8 +1522,10 @@ function loop(ts) {
   if (!lastTime) lastTime = ts;
   const dt = Math.min(0.05, (ts - lastTime) / 1000);
   lastTime = ts;
+  const nowSec = ts / 1000;
   update(dt);
-  render(ctx, ts / 1000);
+  render(ctx, nowSec);
+  stepAndRenderGaragePreview(dt, nowSec);
   rafId = requestAnimationFrame(loop);
 }
 
@@ -1243,17 +1533,25 @@ function init() {
   resize();
   initSky();
   buildGarageUI();
+  buildWorldPickerUI();
   buildParentModalUI();
+  syncTopTruckButtons();
+  syncSceneButtonUI();
   applyChildNameToDOM(edu.childName);
   renderEduHud();
 
-  // Seed exciting immediate toys right in view: Car -> Mud -> Gift Box -> Trampoline -> Bubble Wash!
-  spawnObstacleAt(420, 'car');
-  spawnObstacleAt(690, 'mud');
-  spawnObstacleAt(960, 'gift');
-  spawnObstacleAt(1240, 'trampoline');
-  spawnObstacleAt(1540, 'carwash');
-  state.nextSpawnX = 1850;
+  const sc = getCurrentScene();
+  if (sc.isSnow || sc.isSpace || sc.isJungle) {
+    seedWorldForCurrentScene();
+  } else {
+    // Seed exciting immediate toys right in view: Car -> Mud -> Gift Box -> Trampoline -> Bubble Wash!
+    spawnObstacleAt(420, 'car');
+    spawnObstacleAt(690, 'mud');
+    spawnObstacleAt(960, 'gift');
+    spawnObstacleAt(1240, 'trampoline');
+    spawnObstacleAt(1540, 'carwash');
+    state.nextSpawnX = 1850;
+  }
   if (rafId) cancelAnimationFrame(rafId);
   rafId = requestAnimationFrame(loop);
 }

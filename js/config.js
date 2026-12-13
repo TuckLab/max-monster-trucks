@@ -90,12 +90,12 @@ export const TOPPER_STYLES = [
 ];
 
 export const RIM_COLORS = [
-  { id: '#fbbf24', bg: '#fbbf24', icon: '' },
-  { id: '#a3e635', bg: '#a3e635', icon: '' },
-  { id: '#38bdf8', bg: '#38bdf8', icon: '' },
-  { id: '#f472b6', bg: '#f472b6', icon: '' },
-  { id: '#f8fafc', bg: '#f8fafc', icon: '' },
-  { id: 'rainbow', bg: 'conic-gradient(#ef4444, #facc15, #22c55e, #38bdf8, #a855f7, #ef4444)', icon: '🌈' }
+  { id: '#fbbf24', bg: '#fbbf24', icon: '', label: 'Gold Rims' },
+  { id: '#a3e635', bg: '#a3e635', icon: '', label: 'Lime Rims' },
+  { id: '#38bdf8', bg: '#38bdf8', icon: '', label: 'Sky Blue Rims' },
+  { id: '#f472b6', bg: '#f472b6', icon: '', label: 'Pink Rims' },
+  { id: '#f8fafc', bg: '#f8fafc', icon: '', label: 'Snow White Rims' },
+  { id: 'rainbow', bg: 'conic-gradient(#ef4444, #facc15, #22c55e, #38bdf8, #a855f7, #ef4444)', icon: '🌈', label: 'Rainbow Rims' }
 ];
 
 export const EYE_STYLES = [

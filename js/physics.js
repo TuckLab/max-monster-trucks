@@ -31,7 +31,8 @@ import {
   ensureWorldAhead,
   summonSantaSleigh,
   summonUfo,
-  spawnComet
+  spawnComet,
+  getBalloonSkyBounds
 } from './world.js';
 import {
   pickBalloonEduProps,
@@ -40,12 +41,14 @@ import {
   handleLetterPop,
   handleShapePop,
   recordMissionEvent,
-  speakVocab
+  speakVocab,
+  tickEduIdle
 } from './edu.js';
 
 export function triggerDriveBurst() {
   ensureAudio();
   const sc = getCurrentScene();
+  truck.reversePulse = 0;
   truck.drivePulse = 0.55;
   truck.vx = Math.max(truck.vx, 340);
   truck.suspVel -= 120;
@@ -60,6 +63,31 @@ export function triggerDriveBurst() {
       sc.isSpace ? ['#c4b5fd', '#a78bfa', '#38bdf8'] :
       ['#d97706', '#92400e', '#fde68a'],
     life: 0.5,
+    gravity: sc.isSpace ? 120 : 300
+  });
+}
+
+export function triggerReverseBurst() {
+  ensureAudio();
+  const sc = getCurrentScene();
+  truck.drivePulse = 0;
+  truck.turboTimer = 0;
+  truck.iceSlideTimer = 0;
+  truck.reversePulse = 0.45;
+  truck.vx = Math.min(truck.vx, -240);
+  truck.suspVel -= 100;
+  playEngineRev(false);
+  speakVocab('Back up!');
+  spawnParticles(truck.x + 48 * truck.scale, truck.y - 10, 5, {
+    minAng: -Math.PI * 0.15,
+    maxAng: Math.PI * 0.3,
+    minSpd: 60,
+    maxSpd: 140,
+    colors:
+      sc.isSnow ? ['#ffffff', '#e0f2fe', '#bae6fd'] :
+      sc.isSpace ? ['#c4b5fd', '#a78bfa', '#38bdf8'] :
+      ['#d97706', '#92400e', '#fde68a'],
+    life: 0.45,
     gravity: sc.isSpace ? 120 : 300
   });
 }
@@ -201,6 +229,7 @@ export function triggerHonk() {
 
 export function triggerTurbo() {
   ensureAudio();
+  truck.reversePulse = 0;
   truck.turboTimer = 1.45;
   truck.vx = Math.max(truck.vx, 560);
   truck.suspVel -= 160;
@@ -228,10 +257,12 @@ export function triggerSmashDrop() {
 
   spawnObstacleAt(dropX, dropType);
   const eduProps = pickBalloonEduProps(true);
+  const { minY, maxY } = getBalloonSkyBounds();
+  const balloonY = minY + (maxY - minY) * 0.55;
   state.balloons.push({
     x: dropX,
-    baseY: state.groundY - 145,
-    y: state.groundY - 145,
+    baseY: balloonY,
+    y: balloonY,
     r: 25,
     color: eduProps.colorHex,
     colorId: eduProps.colorId,
@@ -242,6 +273,7 @@ export function triggerSmashDrop() {
     isGolden: false,
     popped: false
   });
+  truck.reversePulse = 0;
   truck.vx = Math.max(truck.vx, 360);
   truck.drivePulse = 0.6;
   playPopSound(1);
@@ -262,14 +294,23 @@ export function update(dt) {
   const sc = getCurrentScene();
   const worldGravity = sc.gravity || 1280;
 
+  if (!state.modalOpen) {
+    tickEduIdle(dt);
+  }
+
   // Horizontal drive
   if (input.holdingGo || input.holdingRight) {
+    truck.reversePulse = 0;
     truck.vx += 720 * dt;
-  } else if (input.holdingLeft) {
+  } else if (input.holdingReverse || input.holdingLeft) {
+    truck.drivePulse = 0;
     truck.vx -= 680 * dt;
   } else if (truck.drivePulse > 0) {
     truck.drivePulse -= dt;
     truck.vx += 320 * dt;
+  } else if (truck.reversePulse > 0) {
+    truck.reversePulse -= dt;
+    truck.vx -= 260 * dt;
   }
 
   if (truck.turboTimer > 0) {
@@ -336,9 +377,11 @@ export function update(dt) {
 
   if (
     !input.holdingGo &&
+    !input.holdingReverse &&
     !input.holdingRight &&
     !input.holdingLeft &&
     truck.drivePulse <= 0 &&
+    truck.reversePulse <= 0 &&
     truck.turboTimer <= 0 &&
     truck.iceSlideTimer <= 0
   ) {
