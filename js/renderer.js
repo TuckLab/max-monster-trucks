@@ -4,8 +4,9 @@
 
 import { TRUCK_SIZES } from './config.js';
 import { state, truck, customTruck, getCurrentScene } from './state.js';
-import { edu, getActiveLetterTarget, getTargetHintAlpha } from './edu.js';
+import { edu, getActiveLetterTarget, getTargetHintAlpha, formatLetterDisplay } from './edu.js';
 import { getTwilightBlend, isTruckSleeping, parentSettings } from './parent-controls.js';
+import { drawLearningToy } from './learning-toys.js';
 
 function drawStarShape(ctx, cx, cy, spikes, outerR, innerR) {
   let rot = (Math.PI / 2) * 3;
@@ -1362,7 +1363,17 @@ function drawObstacles(ctx, now) {
   for (let i = 0; i < state.obstacles.length; i++) {
     const o = state.obstacles[i];
     const sx = o.x - cameraX;
-    if (sx < -190 || sx > W + 190) continue;
+    if (sx < -220 || sx > W + 220) continue;
+
+    if (
+      o.type === 'crane' ||
+      o.type === 'bridge' ||
+      o.type === 'lettercrate' ||
+      o.type === 'patternbarrels'
+    ) {
+      drawLearningToy(ctx, o, sx, now);
+      continue;
+    }
 
     if (o.type === 'mud') {
       ctx.save();
@@ -1718,6 +1729,16 @@ function drawBalloonShapeIcon(ctx, sx, sy, shapeId, r) {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+  } else if (shapeId === 'diamond') {
+    const s = r * 0.48;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy - s);
+    ctx.lineTo(sx + s * 0.85, sy);
+    ctx.lineTo(sx, sy + s);
+    ctx.lineTo(sx - s * 0.85, sy);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
   } else if (shapeId === 'heart') {
     const s = r * 0.4;
     ctx.beginPath();
@@ -1748,6 +1769,7 @@ function drawBalloons(ctx, now) {
     // Gentle glowing highlight ring fades in only after hesitation (6.5s) as scaffolding!
     const isTarget =
       (edu.learningMode === 'colors' && b.colorId === edu.targetColor?.id) ||
+      (edu.learningMode === 'patterns' && b.colorId === edu.targetPattern?.answer?.id) ||
       (edu.learningMode === 'abcs' && b.letter === activeLetter) ||
       (edu.learningMode === 'shapes' && b.shapeId === edu.targetShape?.id);
 
@@ -1784,15 +1806,17 @@ function drawBalloons(ctx, now) {
     ctx.fill();
 
     if (edu.learningMode === 'abcs' && b.letter) {
+      const displayTxt = formatLetterDisplay(b.letter);
+      const fontMult = displayTxt.length > 1 ? 0.78 : 1.15;
       ctx.save();
-      ctx.font = '900 ' + Math.round(b.r * 1.15) + 'px ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
+      ctx.font = '900 ' + Math.round(b.r * fontMult) + 'px ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.lineWidth = 4;
       ctx.strokeStyle = '#0f172a';
-      ctx.strokeText(b.letter, sx, b.y + 2);
+      ctx.strokeText(displayTxt, sx, b.y + 2);
       ctx.fillStyle = '#ffffff';
-      ctx.fillText(b.letter, sx, b.y + 2);
+      ctx.fillText(displayTxt, sx, b.y + 2);
       ctx.restore();
     } else if (edu.learningMode === 'shapes' && b.shapeId) {
       drawBalloonShapeIcon(ctx, sx, b.y, b.shapeId, b.r);

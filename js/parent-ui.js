@@ -8,17 +8,25 @@ import {
   playPopSound,
   playChimeSound,
   playLullabySound,
-  setAudioCalmMode
+  setAudioCalmMode,
+  isQuietMode,
+  setQuietMode,
+  isMuted,
+  setMuted
 } from './audio.js';
 import {
   edu,
   LEARNING_MODES,
   setChildName,
   setLearningMode,
+  setPhonicsEnabled,
+  setLetterCase,
+  getWeeklyStats,
+  resetWeeklyStats,
   announceCurrentPrompt,
   speak
 } from './edu.js';
-import { refreshActiveBalloonsForEdu } from './world.js';
+import { refreshActiveBalloonsForEdu, spawnLearningToyAhead } from './world.js';
 import {
   AGE_PRESETS,
   SESSION_OPTIONS,
@@ -48,6 +56,12 @@ const btnSmash = document.getElementById('btnSmash');
 const agePresetGrid = document.getElementById('agePresetGrid');
 const calmToggleBtn = document.getElementById('calmToggleBtn');
 const hideScoreToggleBtn = document.getElementById('hideScoreToggleBtn');
+const quietToggleBtn = document.getElementById('quietToggleBtn');
+const phonicsToggleBtn = document.getElementById('phonicsToggleBtn');
+const letterCaseBtn = document.getElementById('letterCaseBtn');
+const weeklySnapshotTitle = document.getElementById('weeklySnapshotTitle');
+const weeklyStatsGrid = document.getElementById('weeklyStatsGrid');
+const resetStatsBtn = document.getElementById('resetStatsBtn');
 const sessionTimerRow = document.getElementById('sessionTimerRow');
 const timerStatusBadge = document.getElementById('timerStatusBadge');
 const previewSleepBtn = document.getElementById('previewSleepBtn');
@@ -131,6 +145,50 @@ export function syncShareButtonLabel(name) {
   }
 }
 
+export function renderWeeklySnapshot() {
+  if (!weeklyStatsGrid) return;
+  if (weeklySnapshotTitle) {
+    weeklySnapshotTitle.textContent = '📊 ' + edu.childName + "'s Learning This Week";
+  }
+  const st = getWeeklyStats();
+  const rows = [
+    { label: '🌈 Colors', value: st.colorsMatched },
+    { label: '📦 Crates Loaded', value: st.cratesLoaded },
+    { label: '🔤 Letters Found', value: st.lettersFound },
+    { label: '✨ Name Spelled', value: st.namesSpelled },
+    { label: '🌉 Bridges Fixed', value: st.bridgesFixed },
+    { label: '🧩 Patterns', value: st.patternsSolved }
+  ];
+  const totalActivity =
+    st.colorsMatched +
+    st.cratesLoaded +
+    st.countedToTen +
+    st.lettersFound +
+    st.shapesMatched +
+    st.bridgesFixed +
+    st.patternsSolved +
+    st.missionsDone;
+
+  weeklyStatsGrid.innerHTML = '';
+  if (totalActivity === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'weekly-empty';
+    empty.textContent =
+      'Play any learning mode (Colors, Count & Cargo, ABCs, Shape Bridges, or Patterns) to see ' +
+      edu.childName +
+      "'s weekly progress here!";
+    weeklyStatsGrid.appendChild(empty);
+    return;
+  }
+
+  rows.forEach((r) => {
+    const chip = document.createElement('div');
+    chip.className = 'weekly-chip';
+    chip.innerHTML = '<span>' + r.label + '</span><strong>' + r.value + '</strong>';
+    weeklyStatsGrid.appendChild(chip);
+  });
+}
+
 export function syncParentPeaceUI() {
   if (calmToggleBtn) {
     calmToggleBtn.classList.toggle('on', parentSettings.calmMode);
@@ -139,6 +197,19 @@ export function syncParentPeaceUI() {
   if (hideScoreToggleBtn) {
     hideScoreToggleBtn.classList.toggle('on', parentSettings.hideScore);
     hideScoreToggleBtn.textContent = parentSettings.hideScore ? 'ON' : 'OFF';
+  }
+  if (quietToggleBtn) {
+    const q = isQuietMode();
+    quietToggleBtn.classList.toggle('on', q && !isMuted());
+    quietToggleBtn.textContent = q ? 'ON' : 'OFF';
+  }
+  if (phonicsToggleBtn) {
+    phonicsToggleBtn.classList.toggle('on', edu.phonicsEnabled);
+    phonicsToggleBtn.textContent = '🗣️ Phonics: ' + (edu.phonicsEnabled ? 'ON' : 'OFF');
+  }
+  if (letterCaseBtn) {
+    letterCaseBtn.classList.toggle('on', edu.letterCase === 'both');
+    letterCaseBtn.textContent = '🔤 Letters: ' + (edu.letterCase === 'both' ? 'A a' : 'ABC');
   }
   if (agePresetGrid) {
     agePresetGrid.querySelectorAll('.age-preset-btn').forEach((btn) => {
@@ -154,6 +225,7 @@ export function syncParentPeaceUI() {
     timerStatusBadge.textContent = formatRemainingTime();
   }
   syncShareButtonLabel(edu.childName);
+  renderWeeklySnapshot();
 }
 
 // ------------------------------------------------------------
@@ -321,6 +393,9 @@ function closeWelcomeModal(applyChoices) {
   if (typeof hooks.onSyncModalState === 'function') hooks.onSyncModalState();
   applyParentModesToDOM();
   refreshActiveBalloonsForEdu();
+  if (applyChoices && edu.learningMode !== 'free') {
+    spawnLearningToyAhead();
+  }
   if (typeof hooks.onRenderEduHud === 'function') hooks.onRenderEduHud();
   if (typeof hooks.onSyncParentModal === 'function') hooks.onSyncParentModal();
   if (applyChoices) {
@@ -457,6 +532,49 @@ export function initParentControlsUI(callbacks = {}) {
       setHideScore(!parentSettings.hideScore);
       applyParentModesToDOM();
       playPopSound(2);
+    });
+  }
+
+  // Quiet / Restaurant Mode toggle
+  if (quietToggleBtn) {
+    quietToggleBtn.addEventListener('click', () => {
+      const nextQuiet = !isQuietMode();
+      setQuietMode(nextQuiet);
+      if (nextQuiet && isMuted()) {
+        setMuted(false);
+      }
+      ensureAudio();
+      playPopSound(2);
+      syncParentPeaceUI();
+      if (typeof hooks.onSyncParentModal === 'function') hooks.onSyncParentModal();
+    });
+  }
+
+  // Phonics & Upper/Lowercase toggles
+  if (phonicsToggleBtn) {
+    phonicsToggleBtn.addEventListener('click', () => {
+      ensureAudio();
+      setPhonicsEnabled(!edu.phonicsEnabled);
+      playPopSound(2);
+      syncParentPeaceUI();
+    });
+  }
+  if (letterCaseBtn) {
+    letterCaseBtn.addEventListener('click', () => {
+      ensureAudio();
+      setLetterCase(edu.letterCase === 'both' ? 'upper' : 'both');
+      playPopSound(2);
+      syncParentPeaceUI();
+    });
+  }
+
+  // Weekly Learning Snapshot Reset
+  if (resetStatsBtn) {
+    resetStatsBtn.addEventListener('click', () => {
+      ensureAudio();
+      resetWeeklyStats();
+      playPopSound(1);
+      renderWeeklySnapshot();
     });
   }
 

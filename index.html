@@ -194,6 +194,10 @@
           <div class="garage-section">
             <div class="garage-label">Learning Mode (Zero-Fail!)</div>
             <div id="learningModeGrid" class="mode-grid"></div>
+            <div class="edu-sub-row">
+              <button type="button" id="phonicsToggleBtn" class="edu-sub-pill on">🗣️ Phonics: ON</button>
+              <button type="button" id="letterCaseBtn" class="edu-sub-pill">🔤 Letters: ABC</button>
+            </div>
           </div>
 
           <div class="garage-section">
@@ -237,6 +241,13 @@
             <div class="garage-label">Sound &amp; Audio</div>
             <div class="toggle-row">
               <div class="toggle-info">
+                <div class="toggle-title">🤫 Quiet / Restaurant Mode</div>
+                <div class="toggle-sub">Ultra-soft chimes only, voice off — great in public</div>
+              </div>
+              <button type="button" id="quietToggleBtn" class="toggle-pill">OFF</button>
+            </div>
+            <div class="toggle-row">
+              <div class="toggle-info">
                 <div class="toggle-title">🔇 Mute All</div>
                 <div class="toggle-sub">Silences both sound effects and narration</div>
               </div>
@@ -255,6 +266,16 @@
                 <div class="toggle-sub">Reads numbers, colors, letters &amp; cheers</div>
               </div>
               <button type="button" id="voiceToggleBtn" class="toggle-pill on">ON</button>
+            </div>
+          </div>
+
+          <div class="garage-section">
+            <div class="weekly-card" id="weeklySnapshotCard">
+              <div class="weekly-header">
+                <span class="weekly-title" id="weeklySnapshotTitle">📊 This Week's Learning</span>
+                <button type="button" id="resetStatsBtn" class="weekly-reset-btn">Reset</button>
+              </div>
+              <div id="weeklyStatsGrid" class="weekly-grid"></div>
             </div>
           </div>
 

@@ -1,17 +1,25 @@
 // ============================================================
-// EDUCATIONAL ENGINE, FRIENDLY VOICE, MINI-MISSIONS & NAME
+// EDUCATIONAL ENGINE, PHONICS, PATTERNS, MINI-MISSIONS & WEEKLY STATS
 // ============================================================
 
 import { TRUCKS } from './config.js';
 import { state, truck, customTruck, getCurrentScene } from './state.js';
-import { isMuted, playChimeSound } from './audio.js';
+import { playChimeSound } from './audio.js';
+import {
+  isVoiceEnabled,
+  setVoiceEnabledState,
+  speakText,
+  scheduleVoiceFollowUp,
+  cancelQueuedVoice
+} from './voice.js';
 
 export const LEARNING_MODES = [
   { id: 'free', label: '🎮 Free Play', desc: 'Classic sandbox play' },
   { id: 'colors', label: '🌈 Colors', desc: 'Find matching colors' },
-  { id: 'counting', label: '🔢 Count 1–10', desc: 'Count out loud together' },
-  { id: 'abcs', label: '🔤 ABCs / Name', desc: 'Letters & spell your name' },
-  { id: 'shapes', label: '⭐ Shapes', desc: 'Find circles, stars & more' }
+  { id: 'counting', label: '🔢 Count & Cargo', desc: 'Load crates & count 1–10' },
+  { id: 'abcs', label: '🔤 ABCs & Phonics', desc: 'Name speller + letter sounds' },
+  { id: 'shapes', label: '⭐ Shape Bridges', desc: 'Fix bridges & match shapes' },
+  { id: 'patterns', label: '🧩 Patterns', desc: 'Finish color sequences' }
 ];
 
 export const EDU_COLORS = [
@@ -28,8 +36,38 @@ export const EDU_SHAPES = [
   { id: 'star', name: 'Star', symbol: '★' },
   { id: 'square', name: 'Square', symbol: '■' },
   { id: 'triangle', name: 'Triangle', symbol: '▲' },
-  { id: 'heart', name: 'Heart', symbol: '♥' }
+  { id: 'heart', name: 'Heart', symbol: '♥' },
+  { id: 'diamond', name: 'Diamond', symbol: '◆' }
 ];
+
+export const PHONICS_MAP = {
+  A: { sound: 'ah', word: 'Apple', emoji: '🍎' },
+  B: { sound: 'buh', word: 'Balloon', emoji: '🎈' },
+  C: { sound: 'kuh', word: 'Car', emoji: '🚗' },
+  D: { sound: 'duh', word: 'Dino', emoji: '🦖' },
+  E: { sound: 'eh', word: 'Egg', emoji: '🥚' },
+  F: { sound: 'fff', word: 'Fire', emoji: '🔥' },
+  G: { sound: 'guh', word: 'Gift', emoji: '🎁' },
+  H: { sound: 'huh', word: 'Horn', emoji: '📯' },
+  I: { sound: 'ih', word: 'Ice', emoji: '❄️' },
+  J: { sound: 'juh', word: 'Jump', emoji: '🤸' },
+  K: { sound: 'kuh', word: 'King', emoji: '👑' },
+  L: { sound: 'lll', word: 'Lion', emoji: '🦁' },
+  M: { sound: 'mmm', word: 'Monster', emoji: '🚚' },
+  N: { sound: 'nnn', word: 'Night', emoji: '🌙' },
+  O: { sound: 'ah', word: 'Octopus', emoji: '🐙' },
+  P: { sound: 'puh', word: 'Planet', emoji: '🪐' },
+  Q: { sound: 'kwuh', word: 'Quack', emoji: '🦆' },
+  R: { sound: 'rrr', word: 'Rocket', emoji: '🚀' },
+  S: { sound: 'sss', word: 'Star', emoji: '⭐' },
+  T: { sound: 'tuh', word: 'Truck', emoji: '🛻' },
+  U: { sound: 'uh', word: 'Up', emoji: '⬆️' },
+  V: { sound: 'vvv', word: 'Volcano', emoji: '🌋' },
+  W: { sound: 'wuh', word: 'Wash', emoji: '🫧' },
+  X: { sound: 'ks', word: 'X-Ray', emoji: '✨' },
+  Y: { sound: 'yuh', word: 'Yeti', emoji: '🐾' },
+  Z: { sound: 'zzz', word: 'Zebra', emoji: '🦓' }
+};
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 const NUMBER_WORDS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
@@ -37,8 +75,10 @@ const NUMBER_WORDS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven',
 const STORAGE_KEYS = {
   name: 'mmt_child_name',
   mode: 'mmt_learning_mode',
-  voice: 'mmt_voice_enabled',
-  missions: 'mmt_missions_enabled'
+  missions: 'mmt_missions_enabled',
+  phonics: 'mmt_phonics_enabled',
+  letterCase: 'mmt_letter_case',
+  weeklyStats: 'mmt_weekly_stats'
 };
 
 export function sanitizeChildName(raw) {
@@ -86,13 +126,98 @@ function loadMode() {
   return 'free';
 }
 
+function loadLetterCase() {
+  try {
+    const val = localStorage.getItem(STORAGE_KEYS.letterCase);
+    if (val === 'upper' || val === 'both') return val;
+  } catch (e) {}
+  return 'upper';
+}
+
+// ------------------------------------------------------------
+// LOCAL-ONLY PARENT WEEKLY LEARNING SNAPSHOT
+// ------------------------------------------------------------
+function getCurrentWeekKey() {
+  const d = new Date();
+  const dayNum = (d.getDay() + 6) % 7; // Monday = 0
+  const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - dayNum);
+  return monday.getFullYear() + '-' + (monday.getMonth() + 1) + '-' + monday.getDate();
+}
+
+function createEmptyWeeklyStats() {
+  return {
+    weekKey: getCurrentWeekKey(),
+    colorsMatched: 0,
+    countedToTen: 0,
+    cratesLoaded: 0,
+    lettersFound: 0,
+    namesSpelled: 0,
+    shapesMatched: 0,
+    bridgesFixed: 0,
+    patternsSolved: 0,
+    missionsDone: 0
+  };
+}
+
+function loadWeeklyStats() {
+  const currentWeek = getCurrentWeekKey();
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.weeklyStats);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.weekKey === currentWeek) {
+        return { ...createEmptyWeeklyStats(), ...parsed };
+      }
+    }
+  } catch (e) {}
+  return createEmptyWeeklyStats();
+}
+
+let weeklyStats = loadWeeklyStats();
+
+function saveWeeklyStats() {
+  try {
+    localStorage.setItem(STORAGE_KEYS.weeklyStats, JSON.stringify(weeklyStats));
+  } catch (e) {}
+}
+
+export function recordLearningStat(statKey, delta = 1) {
+  const currentWeek = getCurrentWeekKey();
+  if (weeklyStats.weekKey !== currentWeek) {
+    weeklyStats = createEmptyWeeklyStats();
+  }
+  if (typeof weeklyStats[statKey] === 'number') {
+    weeklyStats[statKey] += delta;
+    saveWeeklyStats();
+  }
+}
+
+export function getWeeklyStats() {
+  const currentWeek = getCurrentWeekKey();
+  if (weeklyStats.weekKey !== currentWeek) {
+    weeklyStats = createEmptyWeeklyStats();
+    saveWeeklyStats();
+  }
+  return { ...weeklyStats };
+}
+
+export function resetWeeklyStats() {
+  weeklyStats = createEmptyWeeklyStats();
+  saveWeeklyStats();
+}
+
+// ------------------------------------------------------------
+// SHARED EDU STATE
+// ------------------------------------------------------------
 export const TARGET_HINT_DELAY = 6.5;
 
 export const edu = {
   childName: loadInitialName(),
   learningMode: loadMode(),
-  voiceEnabled: loadBool(STORAGE_KEYS.voice, true),
+  voiceEnabled: isVoiceEnabled(),
   missionsEnabled: loadBool(STORAGE_KEYS.missions, false),
+  phonicsEnabled: loadBool(STORAGE_KEYS.phonics, true),
+  letterCase: loadLetterCase(), // 'upper' | 'both'
 
   // Colors mode
   targetColor: EDU_COLORS[0],
@@ -109,6 +234,9 @@ export const edu = {
   // Shapes mode
   targetShape: EDU_SHAPES[1], // Star
 
+  // Patterns mode (ABAB or AAB sequence)
+  targetPattern: null,
+
   // Delayed hint scaffolding timer (seconds since current target became active)
   targetIdleTime: 0,
 
@@ -118,18 +246,11 @@ export const edu = {
   // Hooks injected by world/main to avoid circular deps
   onCelebration: null,
   onHudUpdate: null,
-  onNameUpdate: null,
-
-  lastVocabSpokenAt: 0
+  onNameUpdate: null
 };
 
-let nextPromptTimer = null;
-
 export function cancelScheduledPrompt() {
-  if (nextPromptTimer) {
-    clearTimeout(nextPromptTimer);
-    nextPromptTimer = null;
-  }
+  cancelQueuedVoice();
 }
 
 export function resetTargetIdle() {
@@ -137,7 +258,12 @@ export function resetTargetIdle() {
 }
 
 export function tickEduIdle(dt) {
-  if (edu.learningMode === 'colors' || edu.learningMode === 'abcs' || edu.learningMode === 'shapes') {
+  if (
+    edu.learningMode === 'colors' ||
+    edu.learningMode === 'abcs' ||
+    edu.learningMode === 'shapes' ||
+    edu.learningMode === 'patterns'
+  ) {
     edu.targetIdleTime += dt;
   } else {
     edu.targetIdleTime = 0;
@@ -147,6 +273,19 @@ export function tickEduIdle(dt) {
 export function getTargetHintAlpha() {
   if (edu.targetIdleTime < TARGET_HINT_DELAY) return 0;
   return Math.min(1, (edu.targetIdleTime - TARGET_HINT_DELAY) / 1.0);
+}
+
+export function getPhonicsInfo(letter) {
+  const ch = String(letter || 'A').toUpperCase().slice(0, 1);
+  return PHONICS_MAP[ch] || { sound: ch.toLowerCase(), word: ch, emoji: '⭐' };
+}
+
+export function formatLetterDisplay(letter) {
+  const up = String(letter || 'A').toUpperCase().slice(0, 1);
+  if (edu.letterCase === 'both') {
+    return up + ' ' + up.toLowerCase();
+  }
+  return up;
 }
 
 function rebuildNameLetters() {
@@ -167,57 +306,27 @@ if (state.truckIndex === 5) {
 }
 
 // ------------------------------------------------------------
-// FRIENDLY VOICE ENGINE (Web Speech API - 100% offline/built-in)
+// FRIENDLY VOICE BRIDGE (Delegates to js/voice.js queue!)
 // ------------------------------------------------------------
 export function speak(text, opts = {}) {
-  if (!edu.voiceEnabled || isMuted()) return;
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-
-  const now = performance.now();
-  const isLowPriority = opts.priority === 'low';
-  if (isLowPriority && now - edu.lastVocabSpokenAt < 2600) return;
-  if (isLowPriority) edu.lastVocabSpokenAt = now;
-
-  try {
-    if (!isLowPriority) {
-      window.speechSynthesis.cancel();
-    } else if (window.speechSynthesis.speaking) {
-      return;
-    }
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.rate = opts.rate || 0.96;
-    utter.pitch = opts.pitch || 1.12;
-    utter.volume = 0.95;
-    window.speechSynthesis.speak(utter);
-  } catch (e) {}
+  edu.voiceEnabled = isVoiceEnabled();
+  speakText(text, opts);
 }
 
-export function scheduleFollowUpSpeech(text, delayMs = 1450) {
-  cancelScheduledPrompt();
-  if (!text || !edu.voiceEnabled || isMuted()) return;
-  let retries = 0;
-  const attempt = () => {
-    nextPromptTimer = null;
-    if (!edu.voiceEnabled || isMuted()) return;
-    if (
-      typeof window !== 'undefined' &&
-      'speechSynthesis' in window &&
-      window.speechSynthesis.speaking &&
-      retries < 8
-    ) {
-      retries += 1;
-      nextPromptTimer = setTimeout(attempt, 260);
-      return;
-    }
-    speak(text);
-  };
-  nextPromptTimer = setTimeout(attempt, delayMs);
+export function scheduleFollowUpSpeech(text, delayMs = 950) {
+  edu.voiceEnabled = isVoiceEnabled();
+  scheduleVoiceFollowUp(text, delayMs);
 }
 
 export function speakVocab(text) {
-  // Gentle cause-and-effect vocabulary callouts during Free Play when Voice is on
+  // Gentle cause-and-effect science & action vocabulary during Free Play
   if (edu.learningMode !== 'free') return;
   speak(text, { priority: 'low' });
+}
+
+export function speakGarageVocab(text) {
+  // Friendly comparative & color vocabulary while customizing in Garage
+  speak(text, { priority: 'low', cooldownMs: 900 });
 }
 
 // ------------------------------------------------------------
@@ -238,6 +347,22 @@ export function setChildName(rawName) {
   notifyHud();
 }
 
+export function setPhonicsEnabled(enabled) {
+  edu.phonicsEnabled = Boolean(enabled);
+  try {
+    localStorage.setItem(STORAGE_KEYS.phonics, String(edu.phonicsEnabled));
+  } catch (e) {}
+  notifyHud();
+}
+
+export function setLetterCase(caseMode) {
+  edu.letterCase = caseMode === 'both' ? 'both' : 'upper';
+  try {
+    localStorage.setItem(STORAGE_KEYS.letterCase, edu.letterCase);
+  } catch (e) {}
+  notifyHud();
+}
+
 export function setLearningMode(modeId, announce = true) {
   if (!LEARNING_MODES.some((m) => m.id === modeId)) modeId = 'free';
   cancelScheduledPrompt();
@@ -255,6 +380,8 @@ export function setLearningMode(modeId, announce = true) {
     rebuildNameLetters();
   } else if (modeId === 'shapes') {
     pickNextTargetShape(false);
+  } else if (modeId === 'patterns') {
+    pickNextPattern(false);
   }
 
   notifyHud();
@@ -264,18 +391,8 @@ export function setLearningMode(modeId, announce = true) {
 }
 
 export function setVoiceEnabled(enabled) {
-  edu.voiceEnabled = Boolean(enabled);
-  try {
-    localStorage.setItem(STORAGE_KEYS.voice, String(edu.voiceEnabled));
-  } catch (e) {}
-  if (!edu.voiceEnabled) {
-    cancelScheduledPrompt();
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      try {
-        window.speechSynthesis.cancel();
-      } catch (e) {}
-    }
-  }
+  setVoiceEnabledState(enabled);
+  edu.voiceEnabled = isVoiceEnabled();
 }
 
 export function setMissionsEnabled(enabled, announce = true) {
@@ -332,6 +449,27 @@ export function pickNextTargetShape(announce = true) {
   }
 }
 
+export function pickNextPattern(announce = true) {
+  const shuffled = EDU_COLORS.slice().sort(() => Math.random() - 0.5);
+  const colA = shuffled[0];
+  const colB = shuffled[1];
+  const colC = shuffled[2];
+  // Clear ABAB pattern for toddlers & preschoolers: A, B, A, -> ? (B)
+  const sequence = [colA, colB, colA];
+  const answer = colB;
+  const choices = [colB, colA, colC].sort(() => Math.random() - 0.5);
+
+  edu.targetPattern = { sequence, answer, choices };
+  resetTargetIdle();
+  notifyHud();
+  if (announce) {
+    speak(colA.name + ', ' + colB.name + ', ' + colA.name + '! What comes next?');
+  }
+}
+
+// Initialize a default pattern cleanly
+pickNextPattern(false);
+
 export function pickBalloonEduProps(ensureTarget) {
   const props = {
     colorId: null,
@@ -345,6 +483,13 @@ export function pickBalloonEduProps(ensureTarget) {
       ensureTarget || Math.random() < 0.48
         ? edu.targetColor
         : EDU_COLORS[Math.floor(Math.random() * EDU_COLORS.length)];
+    props.colorId = pick.id;
+    props.colorHex = pick.hex;
+  } else if (edu.learningMode === 'patterns' && edu.targetPattern) {
+    const pick =
+      ensureTarget || Math.random() < 0.52
+        ? edu.targetPattern.answer
+        : edu.targetPattern.choices[Math.floor(Math.random() * edu.targetPattern.choices.length)];
     props.colorId = pick.id;
     props.colorHex = pick.hex;
   } else if (edu.learningMode === 'abcs') {
@@ -378,7 +523,19 @@ export function pickObstacleColor() {
   if (edu.learningMode === 'colors' && Math.random() < 0.52) {
     return edu.targetColor;
   }
+  if (edu.learningMode === 'patterns' && edu.targetPattern && Math.random() < 0.55) {
+    return edu.targetPattern.answer;
+  }
   return EDU_COLORS[Math.floor(Math.random() * EDU_COLORS.length)];
+}
+
+export function buildLetterPrompt(letter, isFollowUp = false) {
+  const ph = getPhonicsInfo(letter);
+  const lead = isFollowUp ? 'Now find ' : 'Find ';
+  if (edu.phonicsEnabled) {
+    return lead + 'the letter ' + letter + ', ' + ph.sound + ' like ' + ph.word + '!';
+  }
+  return lead + 'the letter ' + letter + '!';
 }
 
 export function announceCurrentPrompt() {
@@ -386,16 +543,19 @@ export function announceCurrentPrompt() {
   if (edu.learningMode === 'colors' && edu.targetColor) {
     speak('Find ' + edu.targetColor.name + ', ' + edu.childName + '!');
   } else if (edu.learningMode === 'counting') {
-    speak("Let's count to ten, " + edu.childName + '!');
+    speak("Let's count and load cargo, " + edu.childName + '!');
   } else if (edu.learningMode === 'abcs') {
     const letter = getActiveLetterTarget();
     if (edu.abcPhase === 'name') {
-      speak("Let's spell " + edu.childName + '! Find the letter ' + letter + '!');
+      speak("Let's spell " + edu.childName + '! ' + buildLetterPrompt(letter, false));
     } else {
-      speak('Find the letter ' + letter + '!');
+      speak(buildLetterPrompt(letter, false));
     }
   } else if (edu.learningMode === 'shapes' && edu.targetShape) {
     speak('Find the ' + edu.targetShape.name + ', ' + edu.childName + '!');
+  } else if (edu.learningMode === 'patterns' && edu.targetPattern) {
+    const seq = edu.targetPattern.sequence;
+    speak(seq[0].name + ', ' + seq[1].name + ', ' + seq[2].name + '! What comes next, ' + edu.childName + '?');
   } else if (edu.missionsEnabled && edu.mission) {
     speak(edu.mission.spokenPrompt);
   }
@@ -404,7 +564,7 @@ export function announceCurrentPrompt() {
 // ------------------------------------------------------------
 // LEARNING EVENT HANDLERS (100% Zero-Fail!)
 // ------------------------------------------------------------
-function triggerBonusCelebration(x, y, text, bonusStars, spoken) {
+export function celebrateBonus(x, y, text, bonusStars, spoken) {
   if (typeof edu.onCelebration === 'function') {
     edu.onCelebration(x, y, text, bonusStars);
   }
@@ -412,14 +572,19 @@ function triggerBonusCelebration(x, y, text, bonusStars, spoken) {
 }
 
 export function handleColorHit(colorId, x, y) {
+  if (edu.learningMode === 'patterns') {
+    handlePatternColorHit(colorId, x, y);
+    return;
+  }
   if (edu.learningMode !== 'colors' || !colorId) return;
   const col = EDU_COLORS.find((c) => c.id === colorId);
   if (!col) return;
 
   if (col.id === edu.targetColor.id) {
     cancelScheduledPrompt();
+    recordLearningStat('colorsMatched', 1);
     playChimeSound();
-    triggerBonusCelebration(
+    celebrateBonus(
       x,
       y - 26,
       col.dot + ' ' + col.name.toUpperCase() + '! YAY!',
@@ -427,10 +592,37 @@ export function handleColorHit(colorId, x, y) {
       'Yay! ' + col.name + '! Way to go, ' + edu.childName + '!'
     );
     pickNextTargetColor(false);
-    scheduleFollowUpSpeech('Now find ' + edu.targetColor.name + '!', 1450);
+    scheduleFollowUpSpeech('Now find ' + edu.targetColor.name + '!', 900);
   } else {
     // Still positive & educational — gently name the color they popped!
     speak(col.name + '!', { priority: 'low' });
+  }
+}
+
+export function handlePatternColorHit(colorId, x, y) {
+  if (edu.learningMode !== 'patterns' || !colorId || !edu.targetPattern) return;
+  const col = EDU_COLORS.find((c) => c.id === colorId);
+  if (!col) return;
+
+  if (col.id === edu.targetPattern.answer.id) {
+    cancelScheduledPrompt();
+    recordLearningStat('patternsSolved', 1);
+    playChimeSound();
+    celebrateBonus(
+      x,
+      y - 26,
+      col.dot + ' ' + col.name.toUpperCase() + '! PATTERN! 🎉',
+      20,
+      'Yes! ' + col.name + ' completes the pattern! Awesome, ' + edu.childName + '!'
+    );
+    pickNextPattern(false);
+    const seq = edu.targetPattern.sequence;
+    scheduleFollowUpSpeech(seq[0].name + ', ' + seq[1].name + ', ' + seq[2].name + '! What comes next?', 1100);
+  } else {
+    const seq = edu.targetPattern.sequence;
+    speak('That is ' + col.name + '! ' + seq[0].name + ', ' + seq[1].name + ', ' + seq[2].name + '...', {
+      priority: 'low'
+    });
   }
 }
 
@@ -451,8 +643,9 @@ export function handleCountingHit(x, y) {
 
   if (n >= 10) {
     cancelScheduledPrompt();
+    recordLearningStat('countedToTen', 1);
     playChimeSound();
-    triggerBonusCelebration(
+    celebrateBonus(
       truck.x,
       truck.y - 125 * truck.scale,
       '10! WAY TO GO ' + edu.childName.toUpperCase() + '! 🎉',
@@ -469,33 +662,41 @@ export function handleCountingHit(x, y) {
 export function handleLetterPop(letter, x, y) {
   if (edu.learningMode !== 'abcs' || !letter) return;
   const target = getActiveLetterTarget();
+  const ph = getPhonicsInfo(letter);
 
   if (letter === target) {
     cancelScheduledPrompt();
     resetTargetIdle();
+    recordLearningStat('lettersFound', 1);
     playChimeSound();
+    const phonicsLine = edu.phonicsEnabled
+      ? letter + ' says ' + ph.sound + '! ' + letter + ' is for ' + ph.word + '!'
+      : letter + '!';
+
     if (edu.abcPhase === 'name') {
       edu.abcNameIdx += 1;
       if (edu.abcNameIdx >= edu.abcNameLetters.length) {
-        triggerBonusCelebration(
+        recordLearningStat('namesSpelled', 1);
+        celebrateBonus(
           truck.x,
           truck.y - 125 * truck.scale,
           'YOU SPELLED ' + edu.childName.toUpperCase() + '! 🎉',
           25,
-          letter + '! You spelled ' + edu.childName + '! Hooray!'
+          phonicsLine + ' You spelled ' + edu.childName + '! Hooray!'
         );
         edu.abcPhase = 'alphabet';
         edu.abcAlphaIdx = 0;
-        scheduleFollowUpSpeech('Now find the letter ' + getActiveLetterTarget() + '!', 1850);
+        scheduleFollowUpSpeech(buildLetterPrompt(getActiveLetterTarget(), true), 1150);
       } else {
         const nextL = edu.abcNameLetters[edu.abcNameIdx];
-        triggerBonusCelebration(
+        celebrateBonus(
           x,
           y - 26,
-          letter + '! ⭐',
+          formatLetterDisplay(letter) + ' ' + ph.emoji + ' ⭐',
           10,
-          letter + '! Next find ' + nextL + '!'
+          phonicsLine
         );
+        scheduleFollowUpSpeech('Next find ' + nextL + '!', 900);
       }
     } else {
       edu.abcAlphaIdx += 1;
@@ -503,16 +704,23 @@ export function handleLetterPop(letter, x, y) {
         edu.abcPhase = 'name';
         edu.abcNameIdx = 0;
       }
-      triggerBonusCelebration(x, y - 26, letter + '! YAY! ⭐', 10, letter + '! Awesome!');
+      celebrateBonus(
+        x,
+        y - 26,
+        formatLetterDisplay(letter) + ' ' + ph.emoji + ' YAY!',
+        10,
+        phonicsLine + ' Awesome!'
+      );
       const nextFollowUp =
         edu.abcPhase === 'name'
-          ? "Let's spell " + edu.childName + '! Find ' + getActiveLetterTarget() + '!'
-          : 'Now find the letter ' + getActiveLetterTarget() + '!';
-      scheduleFollowUpSpeech(nextFollowUp, 1300);
+          ? "Let's spell " + edu.childName + '! ' + buildLetterPrompt(getActiveLetterTarget(), false)
+          : buildLetterPrompt(getActiveLetterTarget(), true);
+      scheduleFollowUpSpeech(nextFollowUp, 950);
     }
     notifyHud();
   } else {
-    speak(letter + '!', { priority: 'low' });
+    const gentle = edu.phonicsEnabled ? letter + ', ' + ph.sound + '!' : letter + '!';
+    speak(gentle, { priority: 'low' });
   }
 }
 
@@ -523,8 +731,9 @@ export function handleShapePop(shapeId, x, y) {
 
   if (sh.id === edu.targetShape.id) {
     cancelScheduledPrompt();
+    recordLearningStat('shapesMatched', 1);
     playChimeSound();
-    triggerBonusCelebration(
+    celebrateBonus(
       x,
       y - 26,
       sh.symbol + ' ' + sh.name.toUpperCase() + '! YAY!',
@@ -532,7 +741,7 @@ export function handleShapePop(shapeId, x, y) {
       'Yay! ' + sh.name + '! Great job, ' + edu.childName + '!'
     );
     pickNextTargetShape(false);
-    scheduleFollowUpSpeech('Now find the ' + edu.targetShape.name + '!', 1450);
+    scheduleFollowUpSpeech('Now find the ' + edu.targetShape.name + '!', 900);
   } else {
     speak(sh.name + '!', { priority: 'low' });
   }
@@ -600,8 +809,9 @@ export function recordMissionEvent(eventType) {
   edu.mission.progress += 1;
   if (edu.mission.progress >= edu.mission.goal) {
     cancelScheduledPrompt();
+    recordLearningStat('missionsDone', 1);
     playChimeSound();
-    triggerBonusCelebration(
+    celebrateBonus(
       truck.x,
       truck.y - 135 * truck.scale,
       'MISSION COMPLETE! 🏆🎉',
@@ -610,7 +820,7 @@ export function recordMissionEvent(eventType) {
     );
     pickNextMission(false);
     if (edu.mission) {
-      scheduleFollowUpSpeech('Next goal! ' + edu.mission.spokenPrompt, 1950);
+      scheduleFollowUpSpeech('Next goal! ' + edu.mission.spokenPrompt, 1100);
     }
   } else {
     notifyHud();

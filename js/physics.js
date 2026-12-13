@@ -49,9 +49,14 @@ import {
   tickSessionTimer,
   isTruckSleeping
 } from './parent-controls.js';
+import {
+  updateLearningToys,
+  tryAdvanceNearbyCrane
+} from './learning-toys.js';
 
 export function triggerDriveBurst() {
   if (isTruckSleeping()) return;
+  if (tryAdvanceNearbyCrane()) return;
   ensureAudio();
   const sc = getCurrentScene();
   truck.reversePulse = 0;
@@ -816,10 +821,13 @@ export function update(dt) {
           life: 1.0,
           color: '#7dd3fc'
         });
-        speakVocab('Slippery ice!');
+        speakVocab('Slippery ice goes fast!');
       }
     }
   }
+
+  // Update Montessori learning set-pieces (Cargo Cranes, Shape Bridges, Phonics Crates, Patterns)
+  updateLearningToys(dt);
 
   // Update balloons & truck-to-balloon pop!
   for (let i = 0; i < state.balloons.length; i++) {

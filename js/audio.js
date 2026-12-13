@@ -17,16 +17,45 @@ function loadAudioBool(key, fallback) {
 
 let sfxEnabled = loadAudioBool('mmt_sfx_enabled', true);
 let muted = loadAudioBool('mmt_muted', false);
+let quietMode = loadAudioBool('mmt_quiet_mode', false);
+
+function computeMasterGain() {
+  if (quietMode) return 0.22;
+  if (calmAudio) return 0.55;
+  return 1.0;
+}
+
+function syncMasterGain() {
+  const target = computeMasterGain();
+  if (masterGain && audioCtx) {
+    try {
+      masterGain.gain.setTargetAtTime(target, audioCtx.currentTime, 0.08);
+    } catch (e) {
+      masterGain.gain.value = target;
+    }
+  }
+}
+
+export function isQuietMode() {
+  return quietMode;
+}
+
+export function setQuietMode(enabled) {
+  quietMode = Boolean(enabled);
+  try {
+    localStorage.setItem('mmt_quiet_mode', String(quietMode));
+  } catch (e) {}
+  syncMasterGain();
+  if (quietMode && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch (e) {}
+  }
+}
 
 export function setAudioCalmMode(isCalm) {
   calmAudio = Boolean(isCalm);
-  if (masterGain && audioCtx) {
-    try {
-      masterGain.gain.setTargetAtTime(calmAudio ? 0.55 : 1.0, audioCtx.currentTime, 0.08);
-    } catch (e) {
-      masterGain.gain.value = calmAudio ? 0.55 : 1.0;
-    }
-  }
+  syncMasterGain();
 }
 
 export function isSfxEnabled() {
@@ -71,7 +100,7 @@ export function ensureAudio() {
     if (Ctx) {
       audioCtx = new Ctx();
       masterGain = audioCtx.createGain();
-      masterGain.gain.value = calmAudio ? 0.55 : 1.0;
+      masterGain.gain.value = computeMasterGain();
       masterGain.connect(audioCtx.destination);
     }
   }

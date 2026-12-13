@@ -30,6 +30,7 @@ import {
   setSfxEnabled,
   isMuted,
   setMuted,
+  isQuietMode,
   ensureAudio,
   playEngineRev,
   playPopSound,
@@ -60,7 +61,8 @@ import {
   summonSantaSleigh,
   summonUfo,
   spawnComet,
-  clampBalloonsToViewport
+  clampBalloonsToViewport,
+  spawnLearningToyAhead
 } from './world.js';
 import {
   triggerDriveBurst,
@@ -82,6 +84,8 @@ import {
   setVoiceEnabled,
   setMissionsEnabled,
   getActiveLetterTarget,
+  getPhonicsInfo,
+  formatLetterDisplay,
   announceCurrentPrompt,
   handleColorHit,
   handleCountingHit,
@@ -89,8 +93,11 @@ import {
   handleShapePop,
   pickNextMission,
   recordMissionEvent,
-  speak
+  speak,
+  speakVocab,
+  speakGarageVocab
 } from './edu.js';
+import { handleLearningToyPointer } from './learning-toys.js';
 import { isTruckSleeping } from './parent-controls.js';
 import {
   initParentControlsUI,
@@ -178,7 +185,7 @@ function syncModalOpenState() {
 }
 
 // ------------------------------------------------------------
-// CHILD NAME PERSONALIZATION & EDUCATIONAL HUD
+// CHILD NAME PERSONALIZATION & VISUAL-FIRST PRE-READER HUD
 // ------------------------------------------------------------
 function applyChildNameToDOM(name) {
   const poss = getPossessiveName(name);
@@ -195,6 +202,26 @@ function applyChildNameToDOM(name) {
     garagePreviewName.textContent = customTruck.name;
   }
   syncShareButtonLabel(name);
+}
+
+function createShapeSvgMarkup(shapeId) {
+  const common = 'fill="#38bdf8" stroke="#0f172a" stroke-width="2"';
+  if (shapeId === 'circle') {
+    return '<svg class="edu-shape-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" ' + common + '/></svg>';
+  }
+  if (shapeId === 'square') {
+    return '<svg class="edu-shape-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2.5" ' + common + '/></svg>';
+  }
+  if (shapeId === 'triangle') {
+    return '<svg class="edu-shape-svg" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,3 21,20 3,20" ' + common + '/></svg>';
+  }
+  if (shapeId === 'diamond') {
+    return '<svg class="edu-shape-svg" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,2.5 21,12 12,21.5 3,12" ' + common + '/></svg>';
+  }
+  if (shapeId === 'heart') {
+    return '<svg class="edu-shape-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C7 16 3.5 13 3.5 8.8 3.5 6 5.7 4 8.3 4c1.6 0 3 .9 3.7 2.2C12.7 4.9 14.1 4 15.7 4c2.6 0 4.8 2 4.8 4.8 0 4.2-3.5 7.2-8.5 11.7z" fill="#f43f5e" stroke="#0f172a" stroke-width="2"/></svg>';
+  }
+  return '<svg class="edu-shape-svg" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,2.5 14.9,8.5 21.5,9.4 16.7,14 17.9,20.5 12,17.4 6.1,20.5 7.3,14 2.5,9.4 9.1,8.5" fill="#facc15" stroke="#0f172a" stroke-width="1.8"/></svg>';
 }
 
 function renderEduHud() {
@@ -222,29 +249,72 @@ function renderEduHud() {
       swatch.className = 'edu-color-swatch';
       swatch.style.background = edu.targetColor.hex;
       const txt = document.createElement('span');
-      txt.textContent = 'Find ' + edu.targetColor.name.toUpperCase() + '!';
+      txt.textContent = edu.targetColor.name.toUpperCase();
       pill.appendChild(swatch);
       pill.appendChild(txt);
     } else if (edu.learningMode === 'counting') {
-      pill.textContent = '🔢 Count: ' + edu.countValue + ' / 10';
+      const numTxt = document.createElement('span');
+      numTxt.textContent = '🔢 ' + edu.countValue + '/10';
+      const dots = document.createElement('span');
+      dots.className = 'edu-count-dots';
+      const filledInFive = edu.countValue === 0 ? 0 : ((edu.countValue - 1) % 5) + 1;
+      for (let i = 0; i < 5; i++) {
+        const dot = document.createElement('span');
+        dot.className = 'edu-count-dot' + (i < filledInFive ? ' filled' : '');
+        dots.appendChild(dot);
+      }
+      pill.appendChild(numTxt);
+      pill.appendChild(dots);
     } else if (edu.learningMode === 'abcs') {
+      const targetL = getActiveLetterTarget();
+      const ph = getPhonicsInfo(targetL);
       if (edu.abcPhase === 'name') {
-        const prefix = document.createElement('span');
-        prefix.textContent = '🔤 Spell:';
-        pill.appendChild(prefix);
+        const icon = document.createElement('span');
+        icon.className = 'edu-phonics-badge';
+        icon.textContent = ph.emoji;
+        pill.appendChild(icon);
         edu.abcNameLetters.forEach((ch, idx) => {
           const tile = document.createElement('span');
           tile.className =
             'name-letter-tile' +
             (idx < edu.abcNameIdx ? ' done' : idx === edu.abcNameIdx ? ' active' : '');
-          tile.textContent = ch;
+          tile.textContent = idx === edu.abcNameIdx ? formatLetterDisplay(ch) : ch;
           pill.appendChild(tile);
         });
       } else {
-        pill.textContent = '🔤 Find Letter ' + getActiveLetterTarget() + '!';
+        const icon = document.createElement('span');
+        icon.className = 'edu-phonics-badge';
+        icon.textContent = ph.emoji;
+        const tile = document.createElement('span');
+        tile.className = 'name-letter-tile active';
+        tile.textContent = formatLetterDisplay(targetL);
+        const word = document.createElement('span');
+        word.textContent = edu.phonicsEnabled ? ph.word : 'Letter';
+        pill.appendChild(icon);
+        pill.appendChild(tile);
+        pill.appendChild(word);
       }
     } else if (edu.learningMode === 'shapes' && edu.targetShape) {
-      pill.textContent = 'Find ' + edu.targetShape.symbol + ' ' + edu.targetShape.name.toUpperCase() + '!';
+      const shapeWrap = document.createElement('span');
+      shapeWrap.innerHTML = createShapeSvgMarkup(edu.targetShape.id);
+      const txt = document.createElement('span');
+      txt.textContent = edu.targetShape.name.toUpperCase();
+      pill.appendChild(shapeWrap);
+      pill.appendChild(txt);
+    } else if (edu.learningMode === 'patterns' && edu.targetPattern) {
+      const seqWrap = document.createElement('span');
+      seqWrap.className = 'edu-pattern-dots';
+      edu.targetPattern.sequence.forEach((col) => {
+        const d = document.createElement('span');
+        d.className = 'edu-pattern-dot';
+        d.style.background = col.hex;
+        seqWrap.appendChild(d);
+      });
+      const q = document.createElement('span');
+      q.className = 'edu-pattern-q';
+      q.textContent = '?';
+      seqWrap.appendChild(q);
+      pill.appendChild(seqWrap);
     }
 
     pill.addEventListener('click', () => {
@@ -296,6 +366,9 @@ function updateSoundButtonIcon() {
   if (mutedNow || (!sfxOn && !voiceOn)) {
     soundIcon.textContent = '🔇';
     soundBtn.title = 'Muted — Tap to Unmute';
+  } else if (isQuietMode()) {
+    soundIcon.textContent = '🤫';
+    soundBtn.title = 'Quiet Mode (Soft Chimes) — Tap to Mute';
   } else if (!sfxOn && voiceOn) {
     soundIcon.textContent = '🗣️';
     soundBtn.title = 'Narration Only — Tap to Mute';
@@ -377,6 +450,9 @@ function closeParentSettings() {
   parentBackdrop.classList.remove('open');
   syncModalOpenState();
   refreshActiveBalloonsForEdu();
+  if (edu.learningMode !== 'free') {
+    spawnLearningToyAhead();
+  }
   renderEduHud();
   playChimeSound();
   if (edu.learningMode !== 'free' || edu.missionsEnabled) {
@@ -720,6 +796,11 @@ function buildGarageUI() {
   });
 
   if (sizeRow) {
+    const sizeVocab = {
+      mini: 'Mini truck! So small!',
+      normal: 'Normal size truck!',
+      mega: 'Mega truck! So big!'
+    };
     sizeRow.innerHTML = '';
     TRUCK_SIZES.forEach((sz, idx) => {
       const btn = document.createElement('button');
@@ -735,6 +816,7 @@ function buildGarageUI() {
         truck.suspVel -= 150;
         nudgeGaragePreview(false);
         playPopSound(idx + 1);
+        speakGarageVocab(sizeVocab[sz.id] || sz.label);
         syncGarageSelection();
       });
       sizeRow.appendChild(btn);
@@ -742,13 +824,15 @@ function buildGarageUI() {
   }
 
   colorRow.innerHTML = '';
-  PAINT_COLORS.forEach((c) => {
+  const paintNames = ['Red', 'Green', 'Blue', 'Orange', 'Purple', 'Pink'];
+  PAINT_COLORS.forEach((c, idx) => {
+    const paintName = paintNames[idx] || 'Bright';
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'swatch-btn';
     btn.dataset.color = c.main;
     btn.style.background = c.main;
-    btn.setAttribute('aria-label', 'Paint ' + c.main);
+    btn.setAttribute('aria-label', paintName + ' Paint');
     btn.addEventListener('click', () => {
       ensureAudio();
       customTruck.bodyMain = c.main;
@@ -757,6 +841,7 @@ function buildGarageUI() {
       saveCustomTruckState();
       nudgeGaragePreview(false);
       playPopSound(1);
+      speakGarageVocab(paintName + ' paint!');
       syncGarageSelection();
     });
     colorRow.appendChild(btn);
@@ -777,6 +862,7 @@ function buildGarageUI() {
       saveCustomTruckState();
       nudgeGaragePreview(false);
       playPopSound(2);
+      speakGarageVocab(s.label + '!');
       syncGarageSelection();
     });
     styleRow.appendChild(btn);
@@ -817,6 +903,7 @@ function buildGarageUI() {
       saveCustomTruckState();
       nudgeGaragePreview(false);
       playPopSound(3);
+      speakGarageVocab(r.label || 'Cool wheels!');
       syncGarageSelection();
     });
     rimRow.appendChild(btn);
@@ -835,6 +922,7 @@ function buildGarageUI() {
       saveCustomTruckState();
       nudgeGaragePreview(false);
       playPopSound(2);
+      speakGarageVocab(ey.id === 'shades' ? 'Cool sunglasses!' : ey.id === 'stars' ? 'Star eyes!' : 'Cute eyes!');
       syncGarageSelection();
     });
     eyesRow.appendChild(btn);
@@ -979,6 +1067,11 @@ function handleCanvasPointer(clientX, clientY) {
   const sy = clientY - rect.top;
   const wx = sx + state.cameraX;
   const sc = getCurrentScene();
+
+  // 0. Check interactive Montessori learning set-pieces (Shape Bridges, Cranes, Pattern Barrels, Phonics Crates)
+  if (handleLearningToyPointer(sx, sy, wx)) {
+    return;
+  }
 
   // 1. Check balloons
   for (let i = 0; i < state.balloons.length; i++) {
@@ -1129,6 +1222,7 @@ function handleCanvasPointer(clientX, clientY) {
         if (!sc.isSnow && truck.mudLevel > 0) {
           truck.mudLevel = Math.max(0, truck.mudLevel - 0.25);
           spawnSoapBubbles(truck.x, truck.y - 55 * truck.scale, 5);
+          speakVocab('Rain washes the mud clean!');
         }
         return;
       }
@@ -1543,6 +1637,9 @@ function init() {
     spawnObstacleAt(1240, 'trampoline');
     spawnObstacleAt(1540, 'carwash');
     state.nextSpawnX = 1850;
+  }
+  if (edu.learningMode !== 'free') {
+    spawnLearningToyAhead();
   }
   if (rafId) cancelAnimationFrame(rafId);
   rafId = requestAnimationFrame(loop);

@@ -21,6 +21,12 @@ import {
   recordMissionEvent
 } from './edu.js';
 import { parentSettings } from './parent-controls.js';
+import {
+  registerLearningToyHooks,
+  createLearningToyForMode
+} from './learning-toys.js';
+
+let obstaclesSinceEduToy = 0;
 
 export function addStars(n, worldX, worldY) {
   state.stars += n;
@@ -218,6 +224,8 @@ export function spawnConfetti(x, y, count) {
   });
 }
 
+registerLearningToyHooks({ spawnParticles, spawnConfetti, addStars });
+
 export function spawnSoapBubbles(x, y, count) {
   spawnParticles(x, y, count, {
     minAng: -Math.PI * 0.95,
@@ -332,9 +340,56 @@ export function clampBalloonsToViewport(prevGroundY, prevH) {
   }
 }
 
+export function spawnLearningToyAhead() {
+  const isToyMode =
+    edu.learningMode === 'counting' ||
+    edu.learningMode === 'shapes' ||
+    edu.learningMode === 'abcs' ||
+    edu.learningMode === 'patterns';
+  if (!isToyMode) return null;
+
+  // Clear stale unfinished learning set-pieces from previous modes right ahead of the truck
+  const aheadDist = Math.min(230, Math.max(175, Math.round((state.W || 420) * 0.46)));
+  const targetX = truck.x + aheadDist;
+  state.obstacles = state.obstacles.filter(
+    (o) =>
+      !(
+        (o.type === 'crane' || o.type === 'bridge' || o.type === 'lettercrate' || o.type === 'patternbarrels') &&
+        o.x > truck.x - 40
+      ) && Math.abs(o.x - targetX) > 135
+  );
+  // Clear balloons directly over the set-piece choice zone so tappable blocks are unobstructed
+  state.balloons = state.balloons.filter((b) => Math.abs(b.x - targetX) > 120);
+
+  const toy = createLearningToyForMode(targetX);
+  if (toy) {
+    state.obstacles.push(toy);
+    obstaclesSinceEduToy = 0;
+    state.nextSpawnX = Math.max(state.nextSpawnX, targetX + 340);
+  }
+  return toy;
+}
+
 export function spawnObstacleAt(x, forcedType) {
   const sc = getCurrentScene();
   let type = forcedType;
+
+  // Periodically weave embodied learning set-pieces into active learning modes!
+  const hasEduToyMode =
+    edu.learningMode === 'counting' ||
+    edu.learningMode === 'shapes' ||
+    edu.learningMode === 'abcs' ||
+    edu.learningMode === 'patterns';
+
+  if (!type && hasEduToyMode && obstaclesSinceEduToy >= 2) {
+    const toy = createLearningToyForMode(x);
+    if (toy) {
+      obstaclesSinceEduToy = 0;
+      state.obstaclesSinceWash += 1;
+      state.obstacles.push(toy);
+      return;
+    }
+  }
 
   if (!type) {
     const washThreshold = truck.mudLevel >= 0.35 ? 3 : 8;
@@ -360,6 +415,7 @@ export function spawnObstacleAt(x, forcedType) {
   } else {
     state.obstaclesSinceWash += 1;
   }
+  obstaclesSinceEduToy += 1;
 
   if (type === 'car') {
     const col = pickObstacleColor();
@@ -500,8 +556,8 @@ export function spawnObstacleAt(x, forcedType) {
         baseY: highY,
         y: highY,
         r: 27,
-        color: edu.learningMode === 'colors' ? eduProps.colorHex : '#facc15',
-        colorId: edu.learningMode === 'colors' ? eduProps.colorId : 'yellow',
+        color: edu.learningMode === 'colors' || edu.learningMode === 'patterns' ? eduProps.colorHex : '#facc15',
+        colorId: edu.learningMode === 'colors' || edu.learningMode === 'patterns' ? eduProps.colorId : 'yellow',
         letter: eduProps.letter,
         shapeId: eduProps.shapeId,
         phase: Math.random() * Math.PI * 2,
