@@ -2,7 +2,7 @@
 // TRUCK ACTIONS & PHYSICS / WORLD SIMULATION
 // ============================================================
 
-import { HORN_STYLES } from './config.js';
+import { HORN_STYLES, TRAIL_STYLES } from './config.js';
 import { state, truck, customTruck, input, getCurrentScene } from './state.js';
 import {
   ensureAudio,
@@ -53,6 +53,7 @@ import {
   updateLearningToys,
   tryAdvanceNearbyCrane
 } from './learning-toys.js';
+import { recordRewardEvent } from './rewards.js';
 
 export function triggerDriveBurst() {
   if (isTruckSleeping()) return;
@@ -164,6 +165,7 @@ export function triggerBlastOff() {
   }
   playBlastOffSound();
   recordMissionEvent('jump');
+  recordRewardEvent('blast', 1);
   speakVocab('Blast off!');
 
   state.floatingTexts.push({
@@ -199,6 +201,7 @@ export function triggerHonk() {
   truck.suspVel -= parentSettings.calmMode ? 130 : 190;
   truck.happyTimer = 0.8;
   playHonkSound(state.truckIndex, hornDef.id);
+  recordRewardEvent('honk', 1);
 
   // Honking wakes up nearby world buddies in Winter, Space, and Jungle!
   if (sc.isSnow) {
@@ -360,17 +363,23 @@ export function update(dt) {
   if (truck.turboTimer > 0) {
     truck.turboTimer -= dt;
     truck.vx = Math.max(truck.vx, parentSettings.calmMode ? 400 : 540);
-    spawnParticles(truck.x - 58 * truck.scale, truck.y - 46 * truck.scale, 2, {
-      minAng: Math.PI * 0.85,
-      maxAng: Math.PI * 1.15,
-      minSpd: 140,
-      maxSpd: 260,
-      minR: 6,
-      maxR: 13,
-      colors: customTruck.flameColors,
-      life: 0.32,
-      gravity: -40
-    });
+    const trailDef = TRAIL_STYLES.find((t) => t.id === customTruck.trail) || TRAIL_STYLES[0];
+    if (trailDef.id === 'bubbles') {
+      spawnSoapBubbles(truck.x - 58 * truck.scale, truck.y - 46 * truck.scale, 2);
+    } else {
+      spawnParticles(truck.x - 58 * truck.scale, truck.y - 46 * truck.scale, 2, {
+        minAng: Math.PI * 0.85,
+        maxAng: Math.PI * 1.15,
+        minSpd: 140,
+        maxSpd: 260,
+        minR: 6,
+        maxR: 13,
+        colors: trailDef.colors || customTruck.flameColors,
+        life: 0.36,
+        gravity: -40,
+        shape: trailDef.shape || 'circle'
+      });
+    }
   }
 
   if (truck.iceSlideTimer > 0) {

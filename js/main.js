@@ -10,6 +10,7 @@ import {
   EYE_STYLES,
   TRUCK_SIZES,
   HORN_STYLES,
+  TRAIL_STYLES,
   SCENES
 } from './config.js';
 import {
@@ -104,8 +105,18 @@ import {
   requestAdultGate,
   isAnyParentFlowModalOpen,
   syncParentPeaceUI,
-  syncShareButtonLabel
+  syncShareButtonLabel,
+  renderProfileManagerUI
 } from './parent-ui.js';
+import { getProfiles, getActiveProfile, switchProfile } from './profiles.js';
+import {
+  isGarageSurpriseUnlocked,
+  getGarageSurpriseById,
+  getUnreadStickerCount,
+  setRewardUnlockedListener,
+  recordRewardEvent
+} from './rewards.js';
+import { createStickerBookController } from './stickers.js';
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
@@ -137,18 +148,34 @@ const garagePreviewWrap = document.getElementById('garagePreviewWrap');
 const garagePreviewCanvas = document.getElementById('garagePreviewCanvas');
 const garagePreviewCtx = garagePreviewCanvas ? garagePreviewCanvas.getContext('2d') : null;
 const garagePreviewName = document.getElementById('garagePreviewName');
+const garageSurpriseNote = document.getElementById('garageSurpriseNote');
 const savedSlotsRow = document.getElementById('savedSlotsRow');
 const presetRow = document.getElementById('presetRow');
 const sizeRow = document.getElementById('sizeRow');
 const colorRow = document.getElementById('colorRow');
 const styleRow = document.getElementById('styleRow');
 const hornRow = document.getElementById('hornRow');
+const trailRow = document.getElementById('trailRow');
 const rimRow = document.getElementById('rimRow');
 const eyesRow = document.getElementById('eyesRow');
 
 const worldBackdrop = document.getElementById('worldBackdrop');
 const worldClose = document.getElementById('worldClose');
 const worldGrid = document.getElementById('worldGrid');
+
+const stickerBookBtn = document.getElementById('stickerBookBtn');
+const stickerBadgeDot = document.getElementById('stickerBadgeDot');
+const profileQuickBtn = document.getElementById('profileQuickBtn');
+const profileQuickAvatar = document.getElementById('profileQuickAvatar');
+const profileQuickName = document.getElementById('profileQuickName');
+const profilePickerBackdrop = document.getElementById('profilePickerBackdrop');
+const profilePickerClose = document.getElementById('profilePickerClose');
+const profilePickerGrid = document.getElementById('profilePickerGrid');
+
+const rewardToast = document.getElementById('rewardToast');
+const rewardToastIcon = document.getElementById('rewardToastIcon');
+const rewardToastTitle = document.getElementById('rewardToastTitle');
+const rewardToastSub = document.getElementById('rewardToastSub');
 
 const sceneBtn = document.getElementById('sceneBtn');
 const sceneIcon = document.getElementById('sceneIcon');
@@ -175,13 +202,166 @@ state.onStarsChanged = (stars, best) => {
   starBadgeEl.classList.add('pop');
 };
 
+function syncStickerBadgeUI() {
+  if (!stickerBadgeDot) return;
+  const count = getUnreadStickerCount();
+  if (count > 0) {
+    stickerBadgeDot.textContent = count > 9 ? '9+' : String(count);
+    stickerBadgeDot.classList.remove('hidden');
+  } else {
+    stickerBadgeDot.classList.add('hidden');
+  }
+}
+
+const stickerBook = createStickerBookController({
+  onSyncModalState: () => syncModalOpenState(),
+  onSyncStickerBadge: syncStickerBadgeUI
+});
+
 function syncModalOpenState() {
   state.modalOpen = Boolean(
     (garageBackdrop && garageBackdrop.classList.contains('open')) ||
     (parentBackdrop && parentBackdrop.classList.contains('open')) ||
     (worldBackdrop && worldBackdrop.classList.contains('open')) ||
+    (profilePickerBackdrop && profilePickerBackdrop.classList.contains('open')) ||
+    stickerBook.isOpen() ||
     isAnyParentFlowModalOpen()
   );
+}
+
+let rewardToastTimer = null;
+let lastToastKind = 'sticker';
+
+function showRewardToast(rewards) {
+  if (!rewards || !rewards.length) return;
+  const primary = rewards.find((r) => r.kind === 'sticker') || rewards[0];
+  lastToastKind = primary.kind;
+  syncStickerBadgeUI();
+  if (garageBackdrop && garageBackdrop.classList.contains('open')) {
+    buildGarageUI();
+  }
+  if (!rewardToast) return;
+  if (rewardToastIcon) rewardToastIcon.textContent = primary.icon;
+  if (rewardToastTitle) rewardToastTitle.textContent = primary.title;
+  if (rewardToastSub) rewardToastSub.textContent = primary.subtitle + ' — Tap!';
+  rewardToast.classList.add('show');
+  if (rewardToastTimer) clearTimeout(rewardToastTimer);
+  rewardToastTimer = setTimeout(() => {
+    rewardToast.classList.remove('show');
+  }, 3800);
+}
+
+setRewardUnlockedListener(showRewardToast);
+
+if (rewardToast) {
+  rewardToast.addEventListener('click', () => {
+    rewardToast.classList.remove('show');
+    if (lastToastKind === 'garage') {
+      openGarage();
+    } else {
+      const sc = getCurrentScene();
+      const dioramaId = sc.isSnow ? 'snow' : sc.isSpace ? 'space' : sc.isJungle ? 'jungle' : 'park';
+      stickerBook.open(dioramaId);
+    }
+  });
+}
+
+if (stickerBookBtn) {
+  stickerBookBtn.addEventListener('click', () => {
+    hideWelcome();
+    const sc = getCurrentScene();
+    const dioramaId = sc.isSnow ? 'snow' : sc.isSpace ? 'space' : sc.isJungle ? 'jungle' : 'park';
+    stickerBook.open(dioramaId);
+  });
+}
+
+function syncProfileQuickUI() {
+  if (!profileQuickBtn) return;
+  const profiles = getProfiles();
+  const active = getActiveProfile();
+  if (profiles.length <= 1) {
+    profileQuickBtn.classList.add('hidden');
+    return;
+  }
+  profileQuickBtn.classList.remove('hidden');
+  profileQuickBtn.style.borderColor = active.color;
+  if (profileQuickAvatar) profileQuickAvatar.textContent = active.avatar;
+  if (profileQuickName) profileQuickName.textContent = active.name;
+}
+
+function closeProfilePicker() {
+  if (profilePickerBackdrop) profilePickerBackdrop.classList.remove('open');
+  syncModalOpenState();
+}
+
+function openProfilePicker() {
+  hideWelcome();
+  ensureAudio();
+  if (!profilePickerGrid || !profilePickerBackdrop) return;
+  const profiles = getProfiles();
+  const active = getActiveProfile();
+  profilePickerGrid.innerHTML = '';
+  profiles.forEach((p) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'profile-big-tile' + (p.id === active.id ? ' active' : '');
+    btn.dataset.profileId = p.id;
+    const stkCount = (p.stickers && p.stickers.unlockedIds && p.stickers.unlockedIds.length) || 6;
+    btn.innerHTML =
+      '<span class="profile-big-circle" style="background:' +
+      p.color +
+      '">' +
+      p.avatar +
+      '</span><span class="profile-big-name">' +
+      p.name +
+      '</span><span class="profile-big-stickers">📒 ' +
+      stkCount +
+      ' stickers</span>';
+    btn.addEventListener('click', () => {
+      const changed = p.id !== getActiveProfile().id;
+      if (changed) {
+        switchProfile(p.id);
+        syncEverythingForActiveProfile();
+      }
+      closeProfilePicker();
+      playChimeSound();
+      spawnConfetti(truck.x, truck.y - 80, 26);
+      speak('Hi ' + edu.childName + "! Let's drive!");
+    });
+    profilePickerGrid.appendChild(btn);
+  });
+  profilePickerBackdrop.classList.add('open');
+  syncModalOpenState();
+  playPopSound(2);
+}
+
+if (profileQuickBtn) profileQuickBtn.addEventListener('click', openProfilePicker);
+if (profilePickerClose) profilePickerClose.addEventListener('click', closeProfilePicker);
+if (profilePickerBackdrop) {
+  profilePickerBackdrop.addEventListener('click', (e) => {
+    if (e.target === profilePickerBackdrop) closeProfilePicker();
+  });
+}
+
+function syncEverythingForActiveProfile() {
+  applyChildNameToDOM(edu.childName);
+  applyTruckScale();
+  syncTopTruckButtons();
+  syncSceneButtonUI();
+  seedWorldForCurrentScene();
+  refreshActiveBalloonsForEdu();
+  if (edu.learningMode !== 'free') {
+    spawnLearningToyAhead();
+  }
+  buildGarageUI();
+  renderSavedSlotsUI();
+  syncGarageSelection();
+  renderEduHud();
+  syncStickerBadgeUI();
+  syncProfileQuickUI();
+  stickerBook.refresh();
+  starCountEl.textContent = String(state.stars);
+  bestCountEl.textContent = String(state.bestScore);
 }
 
 // ------------------------------------------------------------
@@ -500,6 +680,8 @@ if (parentBackdrop) {
 if (childNameInput) {
   childNameInput.addEventListener('input', () => {
     setChildName(childNameInput.value);
+    renderProfileManagerUI();
+    syncProfileQuickUI();
   });
 }
 
@@ -646,11 +828,26 @@ function switchTruck(idx) {
   });
 }
 
+function showGarageSurpriseHint(rewardId) {
+  const def = getGarageSurpriseById(rewardId);
+  if (!def) return;
+  if (garageSurpriseNote) {
+    garageSurpriseNote.textContent = '🎁 ' + def.name + ': ' + def.hint;
+    garageSurpriseNote.classList.remove('hidden');
+  }
+  playPopSound(0);
+  speak('Surprise! ' + def.hint, { priority: 'low', cooldownMs: 1100 });
+}
+
+function hideGarageSurpriseHint() {
+  if (garageSurpriseNote) garageSurpriseNote.classList.add('hidden');
+}
+
 function openGarage() {
   hideWelcome();
   ensureAudio();
-  syncGarageSelection();
-  renderSavedSlotsUI();
+  hideGarageSurpriseHint();
+  buildGarageUI();
   garageBackdrop.classList.add('open');
   syncModalOpenState();
   nudgeGaragePreview(false);
@@ -770,6 +967,11 @@ function syncGarageSelection() {
   hornRow.querySelectorAll('.swatch-btn').forEach((b) => {
     b.classList.toggle('selected', b.dataset.horn === customTruck.horn);
   });
+  if (trailRow) {
+    trailRow.querySelectorAll('.swatch-btn').forEach((b) => {
+      b.classList.toggle('selected', b.dataset.trail === (customTruck.trail || 'classic'));
+    });
+  }
   rimRow.querySelectorAll('.swatch-btn').forEach((b) => {
     b.classList.toggle('selected', b.dataset.rim === customTruck.rimColor);
   });
@@ -790,6 +992,7 @@ function buildGarageUI() {
     btn.title = t.name;
     btn.setAttribute('aria-label', t.name);
     btn.addEventListener('click', () => {
+      hideGarageSurpriseHint();
       switchTruck(idx);
     });
     presetRow.appendChild(btn);
@@ -810,6 +1013,7 @@ function buildGarageUI() {
       btn.textContent = sz.label;
       btn.addEventListener('click', () => {
         ensureAudio();
+        hideGarageSurpriseHint();
         customTruck.size = sz.id;
         applyTruckScale();
         saveCustomTruckState();
@@ -835,6 +1039,7 @@ function buildGarageUI() {
     btn.setAttribute('aria-label', paintName + ' Paint');
     btn.addEventListener('click', () => {
       ensureAudio();
+      hideGarageSurpriseHint();
       customTruck.bodyMain = c.main;
       customTruck.bodyDark = c.dark;
       customTruck.accent = c.accent;
@@ -849,15 +1054,21 @@ function buildGarageUI() {
 
   styleRow.innerHTML = '';
   TOPPER_STYLES.forEach((s) => {
+    const unlocked = !s.rewardId || isGarageSurpriseUnlocked(s.rewardId);
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'swatch-btn';
+    btn.className = 'swatch-btn' + (unlocked ? '' : ' mystery-swatch');
     btn.dataset.style = s.id;
-    btn.textContent = s.icon;
-    btn.title = s.label;
-    btn.setAttribute('aria-label', s.label);
+    btn.textContent = unlocked ? s.icon : '🎁';
+    btn.title = unlocked ? s.label : 'Play Surprise Topper';
+    btn.setAttribute('aria-label', unlocked ? s.label : 'Play Surprise Topper');
     btn.addEventListener('click', () => {
       ensureAudio();
+      if (!unlocked) {
+        showGarageSurpriseHint(s.rewardId);
+        return;
+      }
+      hideGarageSurpriseHint();
       customTruck.style = s.id;
       saveCustomTruckState();
       nudgeGaragePreview(false);
@@ -870,14 +1081,20 @@ function buildGarageUI() {
 
   hornRow.innerHTML = '';
   HORN_STYLES.forEach((h) => {
+    const unlocked = !h.rewardId || isGarageSurpriseUnlocked(h.rewardId);
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'swatch-btn label-btn';
+    btn.className = 'swatch-btn label-btn' + (unlocked ? '' : ' mystery-swatch');
     btn.dataset.horn = h.id;
-    btn.textContent = h.label;
-    btn.setAttribute('aria-label', h.label);
+    btn.textContent = unlocked ? h.label : '🎁 Surprise';
+    btn.setAttribute('aria-label', unlocked ? h.label : 'Play Surprise Horn');
     btn.addEventListener('click', () => {
       ensureAudio();
+      if (!unlocked) {
+        showGarageSurpriseHint(h.rewardId);
+        return;
+      }
+      hideGarageSurpriseHint();
       customTruck.horn = h.id;
       saveCustomTruckState();
       nudgeGaragePreview(true);
@@ -886,6 +1103,34 @@ function buildGarageUI() {
     });
     hornRow.appendChild(btn);
   });
+
+  if (trailRow) {
+    trailRow.innerHTML = '';
+    TRAIL_STYLES.forEach((tr) => {
+      const unlocked = !tr.rewardId || isGarageSurpriseUnlocked(tr.rewardId);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'swatch-btn label-btn' + (unlocked ? '' : ' mystery-swatch');
+      btn.dataset.trail = tr.id;
+      btn.textContent = unlocked ? tr.label : '🎁 Surprise';
+      btn.setAttribute('aria-label', unlocked ? tr.label : 'Play Surprise Trail');
+      btn.addEventListener('click', () => {
+        ensureAudio();
+        if (!unlocked) {
+          showGarageSurpriseHint(tr.rewardId);
+          return;
+        }
+        hideGarageSurpriseHint();
+        customTruck.trail = tr.id;
+        saveCustomTruckState();
+        nudgeGaragePreview(false);
+        playPopSound(3);
+        speakGarageVocab(tr.label.replace(/^[^\w]+/, '') + ' trail!');
+        syncGarageSelection();
+      });
+      trailRow.appendChild(btn);
+    });
+  }
 
   rimRow.innerHTML = '';
   RIM_COLORS.forEach((r) => {
@@ -899,6 +1144,7 @@ function buildGarageUI() {
     btn.setAttribute('aria-label', r.label || 'Wheel Rims');
     btn.addEventListener('click', () => {
       ensureAudio();
+      hideGarageSurpriseHint();
       customTruck.rimColor = r.id;
       saveCustomTruckState();
       nudgeGaragePreview(false);
@@ -918,6 +1164,7 @@ function buildGarageUI() {
     btn.textContent = ey.label;
     btn.addEventListener('click', () => {
       ensureAudio();
+      hideGarageSurpriseHint();
       customTruck.eyes = ey.id;
       saveCustomTruckState();
       nudgeGaragePreview(false);
@@ -1004,6 +1251,7 @@ function selectScene(idx) {
   const sc = getCurrentScene();
   syncSceneButtonUI();
   seedWorldForCurrentScene();
+  recordRewardEvent('worldVisit', sc.id);
 
   if (sc.isSnow) {
     playSleighBellsSound();
@@ -1619,12 +1867,15 @@ function init() {
     onSyncParentModal: syncParentModalUI,
     onHideWelcome: hideWelcome,
     onRenderEduHud: renderEduHud,
+    onProfileChanged: syncEverythingForActiveProfile,
     onResize: resize
   });
   syncTopTruckButtons();
   syncSceneButtonUI();
   applyChildNameToDOM(edu.childName);
   renderEduHud();
+  syncStickerBadgeUI();
+  syncProfileQuickUI();
 
   const sc = getCurrentScene();
   if (sc.isSnow || sc.isSpace || sc.isJungle) {

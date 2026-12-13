@@ -86,7 +86,10 @@ export const TOPPER_STYLES = [
   { id: 'plow', icon: '❄️', label: 'Snowplow' },
   { id: 'siren', icon: '🚨', label: 'Siren Light' },
   { id: 'astronaut', icon: '🛸', label: 'Space Dome' },
-  { id: 'jungle', icon: '🌴', label: 'Safari Hat' }
+  { id: 'jungle', icon: '🌴', label: 'Safari Hat' },
+  { id: 'unicorn', icon: '🦄', label: 'Unicorn Horn', rewardId: 'garage_topper_unicorn' },
+  { id: 'rainbow', icon: '🌈', label: 'Rainbow Arch', rewardId: 'garage_topper_rainbow' },
+  { id: 'trophy', icon: '🏆', label: 'Golden Trophy', rewardId: 'garage_topper_trophy' }
 ];
 
 export const RIM_COLORS = [
@@ -116,7 +119,28 @@ export const HORN_STYLES = [
   { id: 'dino', label: '🦖 Roar', callout: 'RAWR! 🦖', color: '#86efac' },
   { id: 'duck', label: '🦆 Quack', callout: 'QUACK QUACK! 🦆', color: '#fef08a' },
   { id: 'boing', label: '🤪 Boing', callout: 'BOING! 🤪', color: '#f472b6' },
-  { id: 'siren', label: '🚨 Siren', callout: 'WEE-OO! 🚨', color: '#7dd3fc' }
+  { id: 'siren', label: '🚨 Siren', callout: 'WEE-OO! 🚨', color: '#7dd3fc' },
+  { id: 'train', label: '🚂 Choo', callout: 'CHOO CHOO! 🚂', color: '#fed7aa', rewardId: 'garage_horn_train' },
+  { id: 'laser', label: '🛸 Zap', callout: 'ZAP ZAP! 🛸', color: '#c4b5fd', rewardId: 'garage_horn_laser' }
+];
+
+export const TRAIL_STYLES = [
+  { id: 'classic', label: '🔥 Flames', colors: null, shape: 'circle' },
+  { id: 'bubbles', label: '🫧 Bubbles', colors: ['#e0f2fe', '#bae6fd', '#f0f9ff', '#ffffff'], shape: 'circle' },
+  {
+    id: 'rainbow',
+    label: '🌈 Rainbow',
+    colors: ['#ef4444', '#f97316', '#facc15', '#22c55e', '#38bdf8', '#a855f7'],
+    shape: 'circle',
+    rewardId: 'garage_trail_rainbow'
+  },
+  {
+    id: 'sparkles',
+    label: '✨ Starlight',
+    colors: ['#fef08a', '#f472b6', '#38bdf8', '#c084fc', '#ffffff'],
+    shape: 'star',
+    rewardId: 'garage_trail_sparkles'
+  }
 ];
 
 export const SCENES = [

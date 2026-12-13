@@ -48,6 +48,24 @@
       </div>
     </div>
 
+    <button type="button" id="stickerBookBtn" class="sky-corner-btn sticker-corner-btn" aria-label="Open Sticker Book" title="Sticker Book">
+      <span aria-hidden="true">📒</span>
+      <span id="stickerBadgeDot" class="sticker-badge-dot hidden" aria-hidden="true"></span>
+    </button>
+
+    <button type="button" id="profileQuickBtn" class="sky-corner-btn profile-corner-btn hidden" aria-label="Switch Driver" title="Who's Driving?">
+      <span id="profileQuickAvatar" class="profile-quick-avatar" aria-hidden="true">🦖</span>
+      <span id="profileQuickName" class="profile-quick-name">Max</span>
+    </button>
+
+    <button type="button" id="rewardToast" class="reward-toast" aria-live="polite">
+      <span id="rewardToastIcon" class="reward-toast-icon" aria-hidden="true">⭐</span>
+      <span class="reward-toast-text">
+        <strong id="rewardToastTitle">New Sticker!</strong>
+        <span id="rewardToastSub">Tap to view</span>
+      </span>
+    </button>
+
     <div class="hud-center-stack">
       <div id="gameTitle" class="game-title">Max's Monster Trucks</div>
       <div id="eduBar" aria-live="polite"></div>
@@ -104,6 +122,8 @@
         </div>
 
         <div class="modal-body">
+          <div id="garageSurpriseNote" class="garage-surprise-note hidden" aria-live="polite"></div>
+
           <div class="garage-section">
             <div class="garage-label">My Saved Trucks</div>
             <div id="savedSlotsRow" class="saved-slots-row"></div>
@@ -132,6 +152,11 @@
           <div class="garage-section">
             <div class="garage-label">Silly Horn Sound</div>
             <div id="hornRow" class="swatch-row cols-3"></div>
+          </div>
+
+          <div class="garage-section">
+            <div class="garage-label">Turbo Exhaust Trail</div>
+            <div id="trailRow" class="swatch-row cols-2"></div>
           </div>
 
           <div class="garage-section">
@@ -175,7 +200,20 @@
 
         <div class="modal-body">
           <div class="garage-section">
-            <div class="garage-label">Child's Name (Personalizes Game &amp; Spelling)</div>
+            <div class="garage-label-row">
+              <span class="garage-label">👨‍👩‍👧‍👦 Kid Profiles (Up to 4)</span>
+              <span id="profileCountLabel" class="timer-status-badge">1 / 4</span>
+            </div>
+            <div id="profileList" class="profile-list"></div>
+            <div id="profileAddRow" class="profile-add-row">
+              <input type="text" id="newProfileNameInput" class="name-input profile-add-input" maxlength="16" placeholder="Add sibling (e.g. Mia)" autocomplete="off" />
+              <button type="button" id="addProfileBtn" class="profile-add-btn">➕ Add</button>
+            </div>
+            <div id="profileAvatarRow" class="profile-avatar-row" role="group" aria-label="Choose Profile Avatar"></div>
+          </div>
+
+          <div class="garage-section">
+            <div class="garage-label">Active Driver's Name (Personalizes Game &amp; Spelling)</div>
             <div class="name-input-row">
               <input type="text" id="childNameInput" class="name-input" maxlength="16" placeholder="Max" autocomplete="off" />
             </div>
@@ -352,6 +390,54 @@
         <div class="modal-footer welcome-footer">
           <button type="button" id="welcomeStartBtn" class="garage-done">Start Playing! 🏁</button>
           <button type="button" id="welcomeSkipBtn" class="welcome-skip-link">Skip for now</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Interactive Sticker Book & Diorama Modal -->
+    <div id="stickerBackdrop" class="garage-backdrop" role="dialog" aria-modal="true" aria-label="Sticker Book">
+      <div class="garage-card sticker-card">
+        <div class="garage-header">
+          <div id="stickerTitle" class="garage-title">📒 Max's Sticker Book</div>
+          <span id="stickerCountBadge" class="sticker-count-badge">6/24 ⭐</span>
+          <button type="button" id="stickerClose" class="garage-close" aria-label="Close Sticker Book">✕</button>
+        </div>
+
+        <div id="stickerSceneTabs" class="sticker-scene-tabs" role="tablist" aria-label="Diorama Scenes"></div>
+
+        <div class="sticker-canvas-wrap">
+          <canvas id="stickerCanvas"></canvas>
+        </div>
+
+        <div id="stickerActionBar" class="sticker-action-bar">
+          <button type="button" id="stickerSmallerBtn" class="sticker-tool-btn" aria-label="Make Sticker Smaller" disabled>➖ Small</button>
+          <button type="button" id="stickerBiggerBtn" class="sticker-tool-btn" aria-label="Make Sticker Bigger" disabled>➕ Big</button>
+          <button type="button" id="stickerFlipBtn" class="sticker-tool-btn" aria-label="Flip Sticker" disabled>🔄 Flip</button>
+          <button type="button" id="stickerDeleteBtn" class="sticker-tool-btn danger" aria-label="Remove Sticker" disabled>🗑️</button>
+          <button type="button" id="stickerClearBtn" class="sticker-tool-btn" aria-label="Clear Scene" disabled>🧹 Clear</button>
+        </div>
+
+        <div id="stickerHintLine" class="sticker-hint-line" aria-live="polite">Tap a sticker to place it, drag to move, or tap for silly sounds!</div>
+
+        <div class="modal-body sticker-tray-body">
+          <div id="stickerTray" class="sticker-tray"></div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="stickerDone" class="garage-done">Back to Driving! 🏁</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Kid-Friendly Quick Sibling Switcher ("Who's Driving?") -->
+    <div id="profilePickerBackdrop" class="garage-backdrop" role="dialog" aria-modal="true" aria-label="Who is Driving">
+      <div class="garage-card profile-picker-card">
+        <div class="garage-header">
+          <div class="garage-title">👋 Who's Driving?</div>
+          <button type="button" id="profilePickerClose" class="garage-close" aria-label="Close">✕</button>
+        </div>
+        <div class="modal-body">
+          <div id="profilePickerGrid" class="profile-picker-grid"></div>
         </div>
       </div>
     </div>

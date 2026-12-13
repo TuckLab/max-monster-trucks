@@ -1846,3 +1846,633 @@ html, body {
   color: #0369a1;
   line-height: 1.35;
 }
+
+/* ============================================================
+   BLOCK 4: STICKER BOOK, SIBLING PROFILES & GARAGE SURPRISES
+   ============================================================ */
+
+.sky-corner-btn {
+  position: absolute;
+  top: max(62px, calc(env(safe-area-inset-top) + 56px));
+  z-index: 20;
+  height: 42px;
+  min-width: 42px;
+  border-radius: 999px;
+  border: 3px solid #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.22), inset 0 -3px 0 rgba(0, 0, 0, 0.14);
+  transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1);
+  pointer-events: auto;
+}
+
+.sky-corner-btn:active {
+  transform: scale(0.9);
+}
+
+.sky-corner-btn.hidden {
+  display: none !important;
+}
+
+.sticker-corner-btn {
+  left: max(8px, env(safe-area-inset-left));
+  width: 42px;
+  padding: 0;
+  background: linear-gradient(180deg, #fef08a 0%, #f59e0b 100%);
+  font-size: 20px;
+}
+
+.sticker-badge-dot {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  font-size: 10px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+  animation: badgeBounce 1.4s ease-in-out infinite;
+}
+
+.sticker-badge-dot.hidden {
+  display: none;
+}
+
+@keyframes badgeBounce {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.16); }
+}
+
+.profile-corner-btn {
+  right: max(8px, env(safe-area-inset-right));
+  padding: 0 11px 0 7px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.profile-quick-avatar {
+  font-size: 19px;
+  line-height: 1;
+}
+
+.profile-quick-name {
+  max-width: 72px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Celebratory Non-Intrusive Reward Unlock Toast */
+.reward-toast {
+  position: absolute;
+  top: max(60px, calc(env(safe-area-inset-top) + 54px));
+  left: 50%;
+  transform: translate(-50%, -18px) scale(0.92);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 28;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px 7px 10px;
+  border-radius: 999px;
+  border: 3px solid #ffffff;
+  background: linear-gradient(180deg, #fef08a 0%, #f59e0b 100%);
+  color: #78350f;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.3);
+  cursor: pointer;
+  transition: opacity 0.24s ease, transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+  max-width: calc(100% - 24px);
+}
+
+.reward-toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+  pointer-events: auto;
+}
+
+.reward-toast-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex: 0 0 auto;
+}
+
+.reward-toast-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.15;
+  text-align: left;
+}
+
+.reward-toast-text strong {
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.reward-toast-text span {
+  font-size: 11px;
+  font-weight: 800;
+  color: #451a03;
+}
+
+/* Garage Play-Earned Surprises & Trail Row */
+.swatch-row.cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.swatch-btn.mystery-swatch {
+  background: linear-gradient(180deg, #fef3c7 0%, #fde68a 100%);
+  border: 2.5px dashed #f59e0b;
+  color: #92400e;
+}
+
+.garage-surprise-note {
+  margin-bottom: 10px;
+  padding: 8px 11px;
+  border-radius: 13px;
+  background: linear-gradient(180deg, #fef9c3 0%, #fef08a 100%);
+  border: 2px solid #f59e0b;
+  color: #78350f;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.garage-surprise-note.hidden {
+  display: none;
+}
+
+/* Parent Settings Kid Profiles Manager */
+.profile-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin-bottom: 8px;
+}
+
+.profile-item-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 9px;
+  border-radius: 14px;
+  border: 2.5px solid #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.12s ease, border-color 0.15s;
+}
+
+.profile-item-card:active {
+  transform: scale(0.96);
+}
+
+.profile-item-card.active {
+  border-color: #0284c7;
+  background: linear-gradient(180deg, #e0f2fe 0%, #bae6fd 100%);
+  box-shadow: 0 3px 8px rgba(2, 132, 199, 0.2);
+}
+
+.profile-item-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  flex: 0 0 auto;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.16);
+}
+
+.profile-item-meta {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.profile-item-name {
+  font-size: 13px;
+  font-weight: 900;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.profile-item-sub {
+  font-size: 10px;
+  font-weight: 800;
+  color: #475569;
+}
+
+.profile-delete-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(239, 68, 68, 0.14);
+  color: #b91c1c;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.profile-add-row {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.profile-add-row.hidden {
+  display: none;
+}
+
+.profile-add-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 38px;
+  font-size: 13px;
+  padding: 0 11px;
+}
+
+.profile-add-btn {
+  height: 38px;
+  padding: 0 13px;
+  border-radius: 12px;
+  border: 2.5px solid #0284c7;
+  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 900;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.profile-avatar-row {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.profile-avatar-btn {
+  height: 34px;
+  border-radius: 10px;
+  border: 2px solid #cbd5e1;
+  background: #ffffff;
+  font-size: 17px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.profile-avatar-btn.selected {
+  border-color: #0284c7;
+  background: #e0f2fe;
+  transform: scale(1.06);
+}
+
+/* Kid-Friendly "Who's Driving?" Switcher Modal */
+.profile-picker-card {
+  max-width: 400px;
+}
+
+.profile-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.profile-big-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 14px 10px;
+  border-radius: 20px;
+  border: 3px solid #cbd5e1;
+  background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+  cursor: pointer;
+  transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.profile-big-tile:active {
+  transform: scale(0.95);
+}
+
+.profile-big-tile.active {
+  border-color: #0284c7;
+  background: linear-gradient(180deg, #e0f2fe 0%, #bae6fd 100%);
+  box-shadow: 0 6px 14px rgba(2, 132, 199, 0.24);
+}
+
+.profile-big-circle {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
+  border: 3px solid #ffffff;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.18);
+}
+
+.profile-big-name {
+  font-size: 16px;
+  font-weight: 900;
+  color: #0f172a;
+}
+
+.profile-big-stickers {
+  font-size: 11px;
+  font-weight: 800;
+  color: #475569;
+}
+
+/* Interactive Sticker Book Modal */
+.sticker-card {
+  max-width: 520px;
+  max-height: min(92vh, 720px);
+}
+
+.sticker-count-badge {
+  margin-left: auto;
+  margin-right: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fef08a 0%, #facc15 100%);
+  color: #78350f;
+  font-size: 12px;
+  font-weight: 900;
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.sticker-scene-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 0 14px 8px;
+}
+
+.sticker-scene-tab {
+  height: 34px;
+  border-radius: 12px;
+  border: 2.5px solid #cbd5e1;
+  background: #f1f5f9;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sticker-scene-tab.active {
+  border-color: #0284c7;
+  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+  color: #ffffff;
+}
+
+.sticker-canvas-wrap {
+  margin: 0 14px 8px;
+  height: 210px;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 3px solid #cbd5e1;
+  box-shadow: inset 0 2px 8px rgba(15, 23, 42, 0.18);
+  background: #38bdf8;
+  flex: 0 0 auto;
+}
+
+#stickerCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+
+#stickerCanvas:active {
+  cursor: grabbing;
+}
+
+.sticker-action-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 14px 6px;
+  flex-wrap: wrap;
+}
+
+.sticker-tool-btn {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 2px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 11.5px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.sticker-tool-btn:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.sticker-tool-btn.danger:not(:disabled) {
+  border-color: #fca5a5;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.sticker-hint-line {
+  padding: 0 16px 6px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #0369a1;
+  text-align: center;
+  min-height: 20px;
+}
+
+.sticker-tray-body {
+  padding-top: 4px !important;
+  max-height: 180px;
+}
+
+.sticker-tray {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.sticker-tray-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 7px 4px;
+  border-radius: 14px;
+  border: 2.5px solid #cbd5e1;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  cursor: pointer;
+  transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.sticker-tray-btn:active {
+  transform: scale(0.92);
+}
+
+.sticker-tray-btn.unlocked {
+  border-color: #93c5fd;
+  background: linear-gradient(180deg, #ffffff 0%, #eff6ff 100%);
+}
+
+.sticker-tray-btn.mystery {
+  border-style: dashed;
+  border-color: #fbbf24;
+  background: linear-gradient(180deg, #fefce8 0%, #fef3c7 100%);
+}
+
+.sticker-tray-emoji {
+  font-size: 24px;
+  line-height: 1.1;
+}
+
+.sticker-tray-name {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #334155;
+  text-align: center;
+  line-height: 1.1;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Mobile Portrait (<= 560px) clean sky-corner sizing & guaranteed HUD clearance */
+@media (max-width: 560px) {
+  .sky-corner-btn {
+    top: max(50px, calc(env(safe-area-inset-top) + 46px));
+    height: 38px;
+    min-width: 38px;
+    border-width: 2px;
+  }
+  .sticker-corner-btn {
+    width: 38px;
+    font-size: 18px;
+  }
+  .profile-corner-btn {
+    width: 38px;
+    padding: 0;
+  }
+  .profile-quick-name {
+    display: none;
+  }
+  .hud-center-stack {
+    max-width: calc(100% - 108px);
+  }
+  .sticker-canvas-wrap {
+    height: 180px;
+  }
+}
+
+/* Mobile Landscape (<= 480px tall, e.g. 844x390) clean sizing */
+@media (max-height: 480px) {
+  .sky-corner-btn {
+    top: max(48px, calc(env(safe-area-inset-top) + 44px));
+    height: 36px;
+    min-width: 36px;
+    border-width: 2px;
+  }
+  .sticker-corner-btn {
+    width: 36px;
+    font-size: 17px;
+  }
+  .profile-corner-btn {
+    padding: 0 9px 0 6px;
+    font-size: 12px;
+  }
+  .profile-quick-name {
+    display: inline;
+  }
+  .sticker-card {
+    max-width: 680px;
+    max-height: 95vh;
+  }
+  .sticker-scene-tabs {
+    padding: 0 12px 5px;
+  }
+  .sticker-scene-tab {
+    height: 28px;
+    font-size: 11px;
+  }
+  .sticker-canvas-wrap {
+    height: 112px;
+    margin: 0 12px 5px;
+  }
+  .sticker-action-bar {
+    padding: 0 12px 4px;
+    gap: 5px;
+  }
+  .sticker-tool-btn {
+    height: 26px;
+    padding: 0 8px;
+    font-size: 10.5px;
+  }
+  .sticker-hint-line {
+    display: none;
+  }
+  .sticker-tray-body {
+    max-height: 110px;
+    padding-bottom: 4px !important;
+  }
+  .sticker-tray {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .sticker-tray-btn {
+    padding: 4px 3px;
+  }
+  .sticker-tray-emoji {
+    font-size: 20px;
+  }
+}
+

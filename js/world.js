@@ -25,6 +25,8 @@ import {
   registerLearningToyHooks,
   createLearningToyForMode
 } from './learning-toys.js';
+import { patchActiveProfile } from './profiles.js';
+import { recordRewardEvent } from './rewards.js';
 
 let obstaclesSinceEduToy = 0;
 
@@ -44,10 +46,9 @@ export function addStars(n, worldX, worldY) {
 
   if (state.stars > state.bestScore) {
     state.bestScore = state.stars;
-    try {
-      localStorage.setItem('max_monster_trucks_best', String(state.bestScore));
-    } catch (e) {}
+    patchActiveProfile({ bestScore: state.bestScore });
   }
+  recordRewardEvent('stars', state.stars);
 
   if (typeof state.onStarsChanged === 'function') {
     state.onStarsChanged(state.stars, state.bestScore);

@@ -2245,6 +2245,102 @@ function drawMonsterTruck(ctx, now, previewOpts = null) {
     ctx.ellipse(-18, -78, 12, 5, -0.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+  } else if (tDef.style === 'unicorn') {
+    // Magical Spiraled Gold Unicorn Horn + Pastel Mane!
+    const maneColors = ['#f472b6', '#c084fc', '#38bdf8'];
+    maneColors.forEach((col, i) => {
+      ctx.fillStyle = col;
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(-16 + i * 11, -67 - (i === 1 ? 3 : 0), 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    });
+    // Spiraled golden unicorn horn tilting joyfully forward
+    ctx.fillStyle = '#fde047';
+    ctx.strokeStyle = '#b45309';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(10, -64);
+    ctx.lineTo(28, -96);
+    ctx.lineTo(24, -62);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Cute pink ear beside the horn
+    ctx.fillStyle = '#fbcfe8';
+    ctx.strokeStyle = '#9d174d';
+    ctx.beginPath();
+    ctx.moveTo(0, -64);
+    ctx.lineTo(4, -81);
+    ctx.lineTo(12, -65);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (tDef.style === 'rainbow') {
+    // Cheerful Roof Rainbow Arch + Fluffy White Clouds!
+    const arcs = [
+      { r: 28, color: '#ef4444' },
+      { r: 23, color: '#f97316' },
+      { r: 18, color: '#facc15' },
+      { r: 13, color: '#22c55e' },
+      { r: 8, color: '#38bdf8' }
+    ];
+    ctx.lineCap = 'round';
+    arcs.forEach((arc) => {
+      ctx.strokeStyle = arc.color;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(4, -64, arc.r, Math.PI, 0);
+      ctx.stroke();
+    });
+    // Fluffy white mini clouds anchoring both ends
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 2;
+    [-22, 30].forEach((cx) => {
+      ctx.beginPath();
+      ctx.arc(cx, -64, 7, 0, Math.PI * 2);
+      ctx.arc(cx - 6, -63, 5, 0, Math.PI * 2);
+      ctx.arc(cx + 6, -63, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    });
+  } else if (tDef.style === 'trophy') {
+    // Shiny Golden Champion Cup Topper!
+    ctx.fillStyle = '#facc15';
+    ctx.strokeStyle = '#92400e';
+    ctx.lineWidth = 2.5;
+    // Cup handles
+    ctx.beginPath();
+    ctx.arc(-8, -81, 8, Math.PI * 0.5, Math.PI * 1.5);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(16, -81, 8, -Math.PI * 0.5, Math.PI * 0.5);
+    ctx.stroke();
+    // Pedestal base + stem
+    ctx.fillStyle = '#78350f';
+    ctx.beginPath();
+    ctx.roundRect(-9, -68, 26, 6, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#eab308';
+    ctx.fillRect(0, -75, 8, 8);
+    // Cup bowl
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.moveTo(-10, -93);
+    ctx.lineTo(18, -93);
+    ctx.lineTo(13, -73);
+    ctx.lineTo(-5, -73);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Little star emblem on cup
+    ctx.fillStyle = '#ffffff';
+    drawStarShape(ctx, 4, -84, 5, 5.5, 2.5);
+    ctx.fill();
   }
 
   // Visible Mud Splatters on the truck body

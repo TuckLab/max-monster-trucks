@@ -4,94 +4,20 @@
 
 import {
   TRUCKS,
-  SCENES,
-  TOPPER_STYLES,
-  EYE_STYLES,
-  HORN_STYLES,
-  TRUCK_SIZES
+  SCENES
 } from './config.js';
+import {
+  SAVED_SLOT_COUNT,
+  getActiveProfile,
+  patchActiveProfile,
+  registerProfileSwitchListener,
+  createDefaultTruckSnapshot
+} from './profiles.js';
 
-const STORAGE_CUSTOM_TRUCK = 'mmt_custom_truck';
-const STORAGE_SAVED_SLOTS = 'mmt_saved_trucks';
-const STORAGE_SCENE_INDEX = 'mmt_scene_index';
-export const SAVED_SLOT_COUNT = 3;
+export { SAVED_SLOT_COUNT };
 
-function sanitizeTruckSnapshot(raw) {
-  if (!raw || typeof raw !== 'object') return null;
-  const fallback = TRUCKS[0];
-  const idx = Number.isInteger(raw.truckIndex) && raw.truckIndex >= 0 && raw.truckIndex < TRUCKS.length
-    ? raw.truckIndex
-    : 0;
-  const base = TRUCKS[idx] || fallback;
-  const validStyle = TOPPER_STYLES.some((s) => s.id === raw.style) ? raw.style : base.style;
-  const validEyes = EYE_STYLES.some((e) => e.id === raw.eyes) ? raw.eyes : 'normal';
-  const validHorn = HORN_STYLES.some((h) => h.id === raw.horn) ? raw.horn : 'airhorn';
-  const validSize = TRUCK_SIZES.some((sz) => sz.id === raw.size) ? raw.size : 'normal';
-
-  return {
-    truckIndex: idx,
-    name: typeof raw.name === 'string' && raw.name.trim() ? raw.name.slice(0, 24) : base.name,
-    bodyMain: typeof raw.bodyMain === 'string' ? raw.bodyMain : base.bodyMain,
-    bodyDark: typeof raw.bodyDark === 'string' ? raw.bodyDark : base.bodyDark,
-    accent: typeof raw.accent === 'string' ? raw.accent : base.accent,
-    rimColor: typeof raw.rimColor === 'string' ? raw.rimColor : base.rimColor,
-    flameColors: Array.isArray(raw.flameColors) && raw.flameColors.length >= 3
-      ? raw.flameColors.slice(0, 3)
-      : base.flameColors.slice(),
-    style: validStyle,
-    eyes: validEyes,
-    horn: validHorn,
-    size: validSize
-  };
-}
-
-function loadInitialCustomTruck() {
-  try {
-    const raw = localStorage.getItem(STORAGE_CUSTOM_TRUCK);
-    if (raw) {
-      const parsed = sanitizeTruckSnapshot(JSON.parse(raw));
-      if (parsed) return parsed;
-    }
-  } catch (e) {}
-  return {
-    truckIndex: 0,
-    name: TRUCKS[0].name,
-    bodyMain: TRUCKS[0].bodyMain,
-    bodyDark: TRUCKS[0].bodyDark,
-    accent: TRUCKS[0].accent,
-    rimColor: TRUCKS[0].rimColor,
-    flameColors: TRUCKS[0].flameColors.slice(),
-    style: TRUCKS[0].style,
-    eyes: 'normal',
-    horn: 'airhorn',
-    size: 'normal'
-  };
-}
-
-function loadInitialSceneIndex() {
-  try {
-    const saved = parseInt(localStorage.getItem(STORAGE_SCENE_INDEX) || '0', 10);
-    if (Number.isInteger(saved) && saved >= 0 && saved < SCENES.length) {
-      return saved;
-    }
-  } catch (e) {}
-  return 0;
-}
-
-function loadInitialSavedSlots() {
-  const empty = Array.from({ length: SAVED_SLOT_COUNT }, () => null);
-  try {
-    const raw = localStorage.getItem(STORAGE_SAVED_SLOTS);
-    if (!raw) return empty;
-    const arr = JSON.parse(raw);
-    if (!Array.isArray(arr)) return empty;
-    return empty.map((_, idx) => sanitizeTruckSnapshot(arr[idx]));
-  } catch (e) {
-    return empty;
-  }
-}
-
-const initialTruckData = loadInitialCustomTruck();
+const initialProfile = getActiveProfile();
+const initialTruckData = initialProfile.customTruck || createDefaultTruckSnapshot(0);
 
 export const customTruck = {
   name: initialTruckData.name,
@@ -103,10 +29,11 @@ export const customTruck = {
   style: initialTruckData.style,
   eyes: initialTruckData.eyes,
   horn: initialTruckData.horn,
-  size: initialTruckData.size
+  size: initialTruckData.size,
+  trail: initialTruckData.trail || 'classic'
 };
 
-export const savedTruckSlots = loadInitialSavedSlots();
+export const savedTruckSlots = initialProfile.savedTruckSlots.map((s) => (s ? { ...s, flameColors: s.flameColors.slice() } : null));
 
 export const truck = {
   x: 200,
@@ -143,21 +70,16 @@ export const input = {
   targetX: null
 };
 
-let initialBest = 0;
-try {
-  initialBest = parseInt(localStorage.getItem('max_monster_trucks_best') || '0', 10) || 0;
-} catch (e) {}
-
 export const state = {
   W: 800,
   H: 500,
-  dpr: Math.min(window.devicePixelRatio || 1, 2),
+  dpr: Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2),
   groundY: 380,
 
   truckIndex: initialTruckData.truckIndex,
-  sceneIndex: loadInitialSceneIndex(),
+  sceneIndex: initialProfile.sceneIndex || 0,
   stars: 0,
-  bestScore: initialBest,
+  bestScore: initialProfile.bestScore || 0,
   lastMilestone: 0,
   interacted: false,
   modalOpen: false,
@@ -228,35 +150,13 @@ export function getTruckSnapshot() {
     style: customTruck.style,
     eyes: customTruck.eyes,
     horn: customTruck.horn,
-    size: customTruck.size
+    size: customTruck.size,
+    trail: customTruck.trail || 'classic'
   };
 }
 
-export function saveCustomTruckState() {
-  try {
-    localStorage.setItem(STORAGE_CUSTOM_TRUCK, JSON.stringify(getTruckSnapshot()));
-  } catch (e) {}
-}
-
-export function saveSceneIndex() {
-  try {
-    localStorage.setItem(STORAGE_SCENE_INDEX, String(state.sceneIndex));
-  } catch (e) {}
-}
-
-export function saveTruckToSlot(slotIdx) {
-  if (slotIdx < 0 || slotIdx >= SAVED_SLOT_COUNT) return false;
-  savedTruckSlots[slotIdx] = getTruckSnapshot();
-  try {
-    localStorage.setItem(STORAGE_SAVED_SLOTS, JSON.stringify(savedTruckSlots));
-  } catch (e) {}
-  return true;
-}
-
-export function applySavedTruckSlot(slotIdx) {
-  if (slotIdx < 0 || slotIdx >= SAVED_SLOT_COUNT) return false;
-  const snap = savedTruckSlots[slotIdx];
-  if (!snap) return false;
+function applyTruckSnapshotToActive(snap) {
+  if (!snap) return;
   state.truckIndex = snap.truckIndex;
   customTruck.name = snap.name;
   customTruck.bodyMain = snap.bodyMain;
@@ -268,6 +168,47 @@ export function applySavedTruckSlot(slotIdx) {
   customTruck.eyes = snap.eyes;
   customTruck.horn = snap.horn;
   customTruck.size = snap.size;
+  customTruck.trail = snap.trail || 'classic';
+}
+
+export function saveCustomTruckState() {
+  patchActiveProfile({ customTruck: getTruckSnapshot() });
+}
+
+export function saveSceneIndex() {
+  patchActiveProfile({ sceneIndex: state.sceneIndex });
+}
+
+export function saveTruckToSlot(slotIdx) {
+  if (slotIdx < 0 || slotIdx >= SAVED_SLOT_COUNT) return false;
+  savedTruckSlots[slotIdx] = getTruckSnapshot();
+  patchActiveProfile({
+    savedTruckSlots: savedTruckSlots.map((s) => (s ? { ...s, flameColors: s.flameColors.slice() } : null))
+  });
+  return true;
+}
+
+export function applySavedTruckSlot(slotIdx) {
+  if (slotIdx < 0 || slotIdx >= SAVED_SLOT_COUNT) return false;
+  const snap = savedTruckSlots[slotIdx];
+  if (!snap) return false;
+  applyTruckSnapshotToActive(snap);
   saveCustomTruckState();
   return true;
 }
+
+registerProfileSwitchListener((profile) => {
+  if (!profile) return;
+  applyTruckSnapshotToActive(profile.customTruck || createDefaultTruckSnapshot(0));
+  for (let i = 0; i < SAVED_SLOT_COUNT; i++) {
+    const s = profile.savedTruckSlots && profile.savedTruckSlots[i];
+    savedTruckSlots[i] = s ? { ...s, flameColors: s.flameColors.slice() } : null;
+  }
+  state.sceneIndex = Number.isInteger(profile.sceneIndex) ? profile.sceneIndex : 0;
+  state.bestScore = profile.bestScore || 0;
+  state.stars = 0;
+  state.lastMilestone = 0;
+  if (typeof state.onStarsChanged === 'function') {
+    state.onStarsChanged(state.stars, state.bestScore);
+  }
+});

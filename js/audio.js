@@ -578,6 +578,50 @@ export function playAirHornSound(truckIdx) {
   });
 }
 
+export function playTrainHornSound() {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  // Friendly steam-train two-blast chord ("CHOO-CHOO!")
+  [0, 0.24].forEach((offset, idx) => {
+    const dur = idx === 0 ? 0.19 : 0.34;
+    [392.0, 493.88, 587.33].forEach((freq) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now + offset);
+      gain.gain.setValueAtTime(0.001, now + offset);
+      gain.gain.linearRampToValueAtTime(0.095, now + offset + 0.025);
+      gain.gain.setValueAtTime(0.085, now + offset + dur * 0.72);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + offset + dur);
+      osc.connect(gain);
+      gain.connect(getOut(ctx));
+      osc.start(now + offset);
+      osc.stop(now + offset + dur + 0.02);
+    });
+  });
+}
+
+export function playLaserHornSound() {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  [0, 0.14].forEach((offset) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(1180, now + offset);
+    osc.frequency.exponentialRampToValueAtTime(240, now + offset + 0.13);
+    gain.gain.setValueAtTime(0.001, now + offset);
+    gain.gain.linearRampToValueAtTime(0.18, now + offset + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.14);
+    osc.connect(gain);
+    gain.connect(getOut(ctx));
+    osc.start(now + offset);
+    osc.stop(now + offset + 0.15);
+  });
+}
+
 export function playHonkSound(truckIdx, hornId = 'airhorn') {
   switch (hornId) {
     case 'sleigh':
@@ -594,6 +638,12 @@ export function playHonkSound(truckIdx, hornId = 'airhorn') {
       break;
     case 'siren':
       playSirenSound();
+      break;
+    case 'train':
+      playTrainHornSound();
+      break;
+    case 'laser':
+      playLaserHornSound();
       break;
     case 'airhorn':
     default:

@@ -2,6 +2,12 @@
 // PARENT PEACE-OF-MIND: ADULT GATE, CALM MODE, AGE PRESETS & SLEEPY TIMER
 // ============================================================
 
+import {
+  getActiveProfile,
+  patchActiveProfile,
+  registerProfileSwitchListener
+} from './profiles.js';
+
 const KEYS = {
   calm: 'mmt_calm_mode',
   hideScore: 'mmt_hide_score',
@@ -46,6 +52,10 @@ function loadBool(key, fallback) {
 }
 
 function loadAgePreset() {
+  const active = getActiveProfile();
+  if (active && AGE_PRESETS.some((p) => p.id === active.agePreset)) {
+    return active.agePreset;
+  }
   try {
     const val = localStorage.getItem(KEYS.agePreset);
     if (AGE_PRESETS.some((p) => p.id === val)) return val;
@@ -103,6 +113,13 @@ function notifySettingsChanged() {
   }
 }
 
+registerProfileSwitchListener((profile) => {
+  if (profile && AGE_PRESETS.some((p) => p.id === profile.agePreset)) {
+    parentSettings.agePreset = profile.agePreset;
+    notifySettingsChanged();
+  }
+});
+
 export function setCalmMode(enabled) {
   parentSettings.calmMode = Boolean(enabled);
   try {
@@ -122,6 +139,7 @@ export function setHideScore(enabled) {
 export function setAgePreset(presetId, applyDefaults = true) {
   if (!AGE_PRESETS.some((p) => p.id === presetId)) presetId = 'preschool';
   parentSettings.agePreset = presetId;
+  patchActiveProfile({ agePreset: presetId });
   try {
     localStorage.setItem(KEYS.agePreset, presetId);
   } catch (e) {}

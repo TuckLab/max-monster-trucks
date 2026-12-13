@@ -41,13 +41,24 @@ import {
   formatRemainingTime,
   createAdultGateChallenge
 } from './parent-controls.js';
+import {
+  MAX_PROFILES,
+  PROFILE_AVATARS,
+  getProfiles,
+  getActiveProfile,
+  createProfile,
+  updateProfile,
+  switchProfile,
+  deleteProfile
+} from './profiles.js';
 
 let hooks = {
   onOpenParentSettings: null,
   onSyncModalState: null,
   onSyncParentModal: null,
   onHideWelcome: null,
-  onRenderEduHud: null
+  onRenderEduHud: null,
+  onProfileChanged: null
 };
 
 // DOM references
@@ -68,6 +79,12 @@ const previewSleepBtn = document.getElementById('previewSleepBtn');
 const copyGenericShareBtn = document.getElementById('copyGenericShareBtn');
 const copyShareBtn = document.getElementById('copyShareBtn');
 const childNameInput = document.getElementById('childNameInput');
+const profileCountLabel = document.getElementById('profileCountLabel');
+const profileListEl = document.getElementById('profileList');
+const profileAddRow = document.getElementById('profileAddRow');
+const newProfileNameInput = document.getElementById('newProfileNameInput');
+const addProfileBtn = document.getElementById('addProfileBtn');
+const profileAvatarRow = document.getElementById('profileAvatarRow');
 
 // Adult Gate DOM
 const adultGateBackdrop = document.getElementById('adultGateBackdrop');
@@ -189,6 +206,108 @@ export function renderWeeklySnapshot() {
   });
 }
 
+export function renderProfileManagerUI() {
+  const profiles = getProfiles();
+  const active = getActiveProfile();
+
+  if (profileCountLabel) {
+    profileCountLabel.textContent = profiles.length + ' / ' + MAX_PROFILES;
+  }
+  if (profileAddRow) {
+    profileAddRow.classList.toggle('hidden', profiles.length >= MAX_PROFILES);
+  }
+
+  if (profileListEl) {
+    profileListEl.innerHTML = '';
+    profiles.forEach((p) => {
+      const isAct = p.id === active.id;
+      const card = document.createElement('div');
+      card.className = 'profile-item-card' + (isAct ? ' active' : '');
+      card.dataset.profileId = p.id;
+      card.setAttribute('role', 'button');
+      card.setAttribute('tabindex', '0');
+
+      const av = document.createElement('span');
+      av.className = 'profile-item-avatar';
+      av.style.background = p.color;
+      av.textContent = p.avatar;
+
+      const meta = document.createElement('div');
+      meta.className = 'profile-item-meta';
+      const nm = document.createElement('div');
+      nm.className = 'profile-item-name';
+      nm.textContent = p.name;
+      const sub = document.createElement('div');
+      sub.className = 'profile-item-sub';
+      const stkCount = (p.stickers && p.stickers.unlockedIds && p.stickers.unlockedIds.length) || 6;
+      sub.textContent = (isAct ? 'Active · ' : '') + '📒 ' + stkCount;
+      meta.appendChild(nm);
+      meta.appendChild(sub);
+
+      card.appendChild(av);
+      card.appendChild(meta);
+
+      const activate = () => {
+        if (p.id === getActiveProfile().id) return;
+        ensureAudio();
+        switchProfile(p.id);
+        playChimeSound();
+        applyParentModesToDOM();
+        if (typeof hooks.onProfileChanged === 'function') hooks.onProfileChanged();
+        if (typeof hooks.onSyncParentModal === 'function') hooks.onSyncParentModal();
+      };
+      card.addEventListener('click', activate);
+      card.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          activate();
+        }
+      });
+
+      if (profiles.length > 1) {
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'profile-delete-btn';
+        del.textContent = '✕';
+        del.title = 'Remove ' + p.name;
+        del.setAttribute('aria-label', 'Remove ' + p.name);
+        del.addEventListener('click', (e) => {
+          e.stopPropagation();
+          ensureAudio();
+          deleteProfile(p.id);
+          playPopSound(0);
+          applyParentModesToDOM();
+          if (typeof hooks.onProfileChanged === 'function') hooks.onProfileChanged();
+          if (typeof hooks.onSyncParentModal === 'function') hooks.onSyncParentModal();
+        });
+        card.appendChild(del);
+      }
+
+      profileListEl.appendChild(card);
+    });
+  }
+
+  if (profileAvatarRow && active) {
+    profileAvatarRow.innerHTML = '';
+    PROFILE_AVATARS.forEach((av) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'profile-avatar-btn' + (active.avatar === av.icon ? ' selected' : '');
+      btn.textContent = av.icon;
+      btn.title = av.label;
+      btn.setAttribute('aria-label', av.label + ' Avatar');
+      btn.addEventListener('click', () => {
+        ensureAudio();
+        updateProfile(active.id, { avatar: av.icon, color: av.color });
+        playPopSound(2);
+        renderProfileManagerUI();
+        if (typeof hooks.onProfileChanged === 'function') hooks.onProfileChanged();
+      });
+      profileAvatarRow.appendChild(btn);
+    });
+  }
+}
+
 export function syncParentPeaceUI() {
   if (calmToggleBtn) {
     calmToggleBtn.classList.toggle('on', parentSettings.calmMode);
@@ -225,6 +344,7 @@ export function syncParentPeaceUI() {
     timerStatusBadge.textContent = formatRemainingTime();
   }
   syncShareButtonLabel(edu.childName);
+  renderProfileManagerUI();
   renderWeeklySnapshot();
 }
 
@@ -575,6 +695,33 @@ export function initParentControlsUI(callbacks = {}) {
       resetWeeklyStats();
       playPopSound(1);
       renderWeeklySnapshot();
+    });
+  }
+
+  // Add Kid Profile (up to 4 siblings)
+  const handleAddProfile = () => {
+    if (getProfiles().length >= MAX_PROFILES) return;
+    ensureAudio();
+    const rawName = newProfileNameInput ? newProfileNameInput.value.trim() : '';
+    const created = createProfile({ name: rawName || undefined });
+    if (!created) return;
+    if (newProfileNameInput) newProfileNameInput.value = '';
+    switchProfile(created.id);
+    playChimeSound();
+    applyParentModesToDOM();
+    if (typeof hooks.onProfileChanged === 'function') hooks.onProfileChanged();
+    if (typeof hooks.onSyncParentModal === 'function') hooks.onSyncParentModal();
+    speak('Welcome, ' + created.name + '!');
+  };
+  if (addProfileBtn) {
+    addProfileBtn.addEventListener('click', handleAddProfile);
+  }
+  if (newProfileNameInput) {
+    newProfileNameInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        handleAddProfile();
+      }
     });
   }
 

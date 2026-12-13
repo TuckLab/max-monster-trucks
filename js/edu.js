@@ -12,6 +12,14 @@ import {
   scheduleVoiceFollowUp,
   cancelQueuedVoice
 } from './voice.js';
+import {
+  getActiveProfile,
+  patchActiveProfile,
+  registerProfileSwitchListener,
+  getCurrentWeekKey,
+  createEmptyWeeklyStats
+} from './profiles.js';
+import { recordRewardEvent } from './rewards.js';
 
 export const LEARNING_MODES = [
   { id: 'free', label: '🎮 Free Play', desc: 'Classic sandbox play' },
@@ -72,15 +80,6 @@ export const PHONICS_MAP = {
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 const NUMBER_WORDS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
 
-const STORAGE_KEYS = {
-  name: 'mmt_child_name',
-  mode: 'mmt_learning_mode',
-  missions: 'mmt_missions_enabled',
-  phonics: 'mmt_phonics_enabled',
-  letterCase: 'mmt_letter_case',
-  weeklyStats: 'mmt_weekly_stats'
-};
-
 export function sanitizeChildName(raw) {
   const cleaned = String(raw || '')
     .replace(/[^a-zA-Z0-9 '\-]/g, '')
@@ -94,116 +93,41 @@ export function getPossessiveName(name) {
   return n.endsWith('s') || n.endsWith('S') ? n + "'" : n + "'s";
 }
 
-function loadInitialName() {
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const urlName = params.get('name');
-    if (urlName && urlName.trim()) {
-      const safe = sanitizeChildName(urlName);
-      localStorage.setItem(STORAGE_KEYS.name, safe);
-      return safe;
-    }
-    const saved = localStorage.getItem(STORAGE_KEYS.name);
-    if (saved) return sanitizeChildName(saved);
-  } catch (e) {}
-  return 'Max';
-}
-
-function loadBool(key, fallback) {
-  try {
-    const val = localStorage.getItem(key);
-    if (val === 'true') return true;
-    if (val === 'false') return false;
-  } catch (e) {}
-  return fallback;
-}
-
-function loadMode() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEYS.mode);
-    if (LEARNING_MODES.some((m) => m.id === saved)) return saved;
-  } catch (e) {}
-  return 'free';
-}
-
-function loadLetterCase() {
-  try {
-    const val = localStorage.getItem(STORAGE_KEYS.letterCase);
-    if (val === 'upper' || val === 'both') return val;
-  } catch (e) {}
-  return 'upper';
-}
-
 // ------------------------------------------------------------
-// LOCAL-ONLY PARENT WEEKLY LEARNING SNAPSHOT
+// LOCAL-ONLY PARENT WEEKLY LEARNING SNAPSHOT (PER PROFILE)
 // ------------------------------------------------------------
-function getCurrentWeekKey() {
-  const d = new Date();
-  const dayNum = (d.getDay() + 6) % 7; // Monday = 0
-  const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - dayNum);
-  return monday.getFullYear() + '-' + (monday.getMonth() + 1) + '-' + monday.getDate();
-}
-
-function createEmptyWeeklyStats() {
-  return {
-    weekKey: getCurrentWeekKey(),
-    colorsMatched: 0,
-    countedToTen: 0,
-    cratesLoaded: 0,
-    lettersFound: 0,
-    namesSpelled: 0,
-    shapesMatched: 0,
-    bridgesFixed: 0,
-    patternsSolved: 0,
-    missionsDone: 0
-  };
-}
-
-function loadWeeklyStats() {
+function getProfileWeeklyStats() {
+  const profile = getActiveProfile();
   const currentWeek = getCurrentWeekKey();
-  try {
-    const raw = localStorage.getItem(STORAGE_KEYS.weeklyStats);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && parsed.weekKey === currentWeek) {
-        return { ...createEmptyWeeklyStats(), ...parsed };
-      }
-    }
-  } catch (e) {}
-  return createEmptyWeeklyStats();
-}
-
-let weeklyStats = loadWeeklyStats();
-
-function saveWeeklyStats() {
-  try {
-    localStorage.setItem(STORAGE_KEYS.weeklyStats, JSON.stringify(weeklyStats));
-  } catch (e) {}
+  if (!profile.weeklyStats || profile.weeklyStats.weekKey !== currentWeek) {
+    profile.weeklyStats = createEmptyWeeklyStats();
+    patchActiveProfile({ weeklyStats: profile.weeklyStats });
+  }
+  return profile.weeklyStats;
 }
 
 export function recordLearningStat(statKey, delta = 1) {
-  const currentWeek = getCurrentWeekKey();
-  if (weeklyStats.weekKey !== currentWeek) {
-    weeklyStats = createEmptyWeeklyStats();
+  const stats = getProfileWeeklyStats();
+  if (typeof stats[statKey] === 'number') {
+    stats[statKey] += delta;
+    patchActiveProfile({ weeklyStats: stats });
   }
-  if (typeof weeklyStats[statKey] === 'number') {
-    weeklyStats[statKey] += delta;
-    saveWeeklyStats();
-  }
+  // Feed joyful learning milestones directly into Stickers & Garage Surprises!
+  if (statKey === 'colorsMatched') recordRewardEvent('colorMatch', delta);
+  else if (statKey === 'cratesLoaded') recordRewardEvent('craneLoaded', 1);
+  else if (statKey === 'lettersFound') recordRewardEvent('letterFound', delta);
+  else if (statKey === 'namesSpelled') recordRewardEvent('nameSpelled', delta);
+  else if (statKey === 'bridgesFixed') recordRewardEvent('bridgeFixed', delta);
+  else if (statKey === 'patternsSolved') recordRewardEvent('patternSolved', delta);
+  else if (statKey === 'missionsDone') recordRewardEvent('missionDone', delta);
 }
 
 export function getWeeklyStats() {
-  const currentWeek = getCurrentWeekKey();
-  if (weeklyStats.weekKey !== currentWeek) {
-    weeklyStats = createEmptyWeeklyStats();
-    saveWeeklyStats();
-  }
-  return { ...weeklyStats };
+  return { ...getProfileWeeklyStats() };
 }
 
 export function resetWeeklyStats() {
-  weeklyStats = createEmptyWeeklyStats();
-  saveWeeklyStats();
+  patchActiveProfile({ weeklyStats: createEmptyWeeklyStats() });
 }
 
 // ------------------------------------------------------------
@@ -211,13 +135,15 @@ export function resetWeeklyStats() {
 // ------------------------------------------------------------
 export const TARGET_HINT_DELAY = 6.5;
 
+const initialProfile = getActiveProfile();
+
 export const edu = {
-  childName: loadInitialName(),
-  learningMode: loadMode(),
+  childName: initialProfile.name,
+  learningMode: initialProfile.learningMode,
   voiceEnabled: isVoiceEnabled(),
-  missionsEnabled: loadBool(STORAGE_KEYS.missions, false),
-  phonicsEnabled: loadBool(STORAGE_KEYS.phonics, true),
-  letterCase: loadLetterCase(), // 'upper' | 'both'
+  missionsEnabled: Boolean(initialProfile.missionsEnabled),
+  phonicsEnabled: initialProfile.phonicsEnabled !== false,
+  letterCase: initialProfile.letterCase === 'both' ? 'both' : 'upper',
 
   // Colors mode
   targetColor: EDU_COLORS[0],
@@ -330,14 +256,12 @@ export function speakGarageVocab(text) {
 }
 
 // ------------------------------------------------------------
-// SETTINGS MANAGEMENT
+// SETTINGS MANAGEMENT (PER ACTIVE PROFILE)
 // ------------------------------------------------------------
 export function setChildName(rawName) {
   const safe = sanitizeChildName(rawName);
   edu.childName = safe;
-  try {
-    localStorage.setItem(STORAGE_KEYS.name, safe);
-  } catch (e) {}
+  patchActiveProfile({ name: safe });
   TRUCKS[5].name = 'King ' + safe;
   if (state.truckIndex === 5) {
     customTruck.name = TRUCKS[5].name;
@@ -349,17 +273,13 @@ export function setChildName(rawName) {
 
 export function setPhonicsEnabled(enabled) {
   edu.phonicsEnabled = Boolean(enabled);
-  try {
-    localStorage.setItem(STORAGE_KEYS.phonics, String(edu.phonicsEnabled));
-  } catch (e) {}
+  patchActiveProfile({ phonicsEnabled: edu.phonicsEnabled });
   notifyHud();
 }
 
 export function setLetterCase(caseMode) {
   edu.letterCase = caseMode === 'both' ? 'both' : 'upper';
-  try {
-    localStorage.setItem(STORAGE_KEYS.letterCase, edu.letterCase);
-  } catch (e) {}
+  patchActiveProfile({ letterCase: edu.letterCase });
   notifyHud();
 }
 
@@ -368,9 +288,7 @@ export function setLearningMode(modeId, announce = true) {
   cancelScheduledPrompt();
   resetTargetIdle();
   edu.learningMode = modeId;
-  try {
-    localStorage.setItem(STORAGE_KEYS.mode, modeId);
-  } catch (e) {}
+  patchActiveProfile({ learningMode: modeId });
 
   if (modeId === 'colors') {
     pickNextTargetColor(false);
@@ -397,9 +315,7 @@ export function setVoiceEnabled(enabled) {
 
 export function setMissionsEnabled(enabled, announce = true) {
   edu.missionsEnabled = Boolean(enabled);
-  try {
-    localStorage.setItem(STORAGE_KEYS.missions, String(edu.missionsEnabled));
-  } catch (e) {}
+  patchActiveProfile({ missionsEnabled: edu.missionsEnabled });
   if (edu.missionsEnabled) {
     pickNextMission(false);
     if (announce && edu.mission) {
@@ -410,6 +326,33 @@ export function setMissionsEnabled(enabled, announce = true) {
   }
   notifyHud();
 }
+
+registerProfileSwitchListener((profile) => {
+  if (!profile) return;
+  cancelScheduledPrompt();
+  resetTargetIdle();
+  edu.childName = sanitizeChildName(profile.name);
+  edu.learningMode = LEARNING_MODES.some((m) => m.id === profile.learningMode) ? profile.learningMode : 'free';
+  edu.missionsEnabled = Boolean(profile.missionsEnabled);
+  edu.phonicsEnabled = profile.phonicsEnabled !== false;
+  edu.letterCase = profile.letterCase === 'both' ? 'both' : 'upper';
+
+  TRUCKS[5].name = 'King ' + edu.childName;
+  if (state.truckIndex === 5) {
+    customTruck.name = TRUCKS[5].name;
+  }
+  rebuildNameLetters();
+  edu.countValue = 0;
+  if (edu.learningMode === 'colors') pickNextTargetColor(false);
+  else if (edu.learningMode === 'shapes') pickNextTargetShape(false);
+  else if (edu.learningMode === 'patterns') pickNextPattern(false);
+
+  if (edu.missionsEnabled) pickNextMission(false);
+  else edu.mission = null;
+
+  if (typeof edu.onNameUpdate === 'function') edu.onNameUpdate(edu.childName);
+  notifyHud();
+});
 
 export function notifyHud() {
   if (typeof edu.onHudUpdate === 'function') {
@@ -803,6 +746,13 @@ export function pickNextMission(announce = false) {
 }
 
 export function recordMissionEvent(eventType) {
+  // Always reward joyful play milestones with stickers & Garage surprises (even when Mini-Missions are OFF!)
+  if (eventType === 'balloon') recordRewardEvent('balloon', 1);
+  else if (eventType === 'car' || eventType === 'snowball' || eventType === 'meteor' || eventType === 'boulder') {
+    recordRewardEvent('crush', 1);
+  } else if (eventType === 'gift') recordRewardEvent('gift', 1);
+  else if (eventType === 'carwash') recordRewardEvent('wash', 1);
+
   if (!edu.missionsEnabled || !edu.mission) return;
   if (edu.mission.event !== eventType) return;
 
