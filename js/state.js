@@ -13,7 +13,8 @@ export const customTruck = {
   flameColors: TRUCKS[0].flameColors.slice(),
   style: TRUCKS[0].style,
   eyes: 'normal',
-  horn: 'airhorn'
+  horn: 'airhorn',
+  size: 'normal'
 };
 
 export const truck = {

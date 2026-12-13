@@ -8,13 +8,16 @@ import {
   TOPPER_STYLES,
   RIM_COLORS,
   EYE_STYLES,
+  TRUCK_SIZES,
   HORN_STYLES,
   SCENES
 } from './config.js';
 import { state, truck, customTruck, input, getCurrentScene } from './state.js';
 import {
-  isSoundEnabled,
-  setSoundEnabled,
+  isSfxEnabled,
+  setSfxEnabled,
+  isMuted,
+  setMuted,
   ensureAudio,
   playEngineRev,
   playPopSound,
@@ -87,6 +90,8 @@ const parentDone = document.getElementById('parentDone');
 const childNameInput = document.getElementById('childNameInput');
 const copyShareBtn = document.getElementById('copyShareBtn');
 const learningModeGrid = document.getElementById('learningModeGrid');
+const muteToggleBtn = document.getElementById('muteToggleBtn');
+const sfxToggleBtn = document.getElementById('sfxToggleBtn');
 const voiceToggleBtn = document.getElementById('voiceToggleBtn');
 const missionsToggleBtn = document.getElementById('missionsToggleBtn');
 
@@ -98,6 +103,7 @@ const garageBackdrop = document.getElementById('garageBackdrop');
 const garageClose = document.getElementById('garageClose');
 const garageDone = document.getElementById('garageDone');
 const presetRow = document.getElementById('presetRow');
+const sizeRow = document.getElementById('sizeRow');
 const colorRow = document.getElementById('colorRow');
 const styleRow = document.getElementById('styleRow');
 const hornRow = document.getElementById('hornRow');
@@ -234,6 +240,23 @@ function showParentHint() {
   }, 2000);
 }
 
+function updateSoundButtonIcon() {
+  if (!soundIcon || !soundBtn) return;
+  const mutedNow = isMuted();
+  const sfxOn = isSfxEnabled();
+  const voiceOn = edu.voiceEnabled;
+  if (mutedNow || (!sfxOn && !voiceOn)) {
+    soundIcon.textContent = '🔇';
+    soundBtn.title = 'Muted — Tap to Unmute';
+  } else if (!sfxOn && voiceOn) {
+    soundIcon.textContent = '🗣️';
+    soundBtn.title = 'Narration Only — Tap to Mute';
+  } else {
+    soundIcon.textContent = '🔊';
+    soundBtn.title = 'Sound On — Tap to Mute';
+  }
+}
+
 function syncParentModalUI() {
   if (childNameInput) childNameInput.value = edu.childName;
   if (learningModeGrid) {
@@ -241,14 +264,26 @@ function syncParentModalUI() {
       btn.classList.toggle('selected', btn.dataset.mode === edu.learningMode);
     });
   }
+  if (muteToggleBtn) {
+    const m = isMuted();
+    muteToggleBtn.classList.toggle('muted', m);
+    muteToggleBtn.classList.remove('on');
+    muteToggleBtn.textContent = m ? 'MUTED' : 'OFF';
+  }
+  if (sfxToggleBtn) {
+    const sfx = isSfxEnabled();
+    sfxToggleBtn.classList.toggle('on', sfx && !isMuted());
+    sfxToggleBtn.textContent = sfx ? 'ON' : 'OFF';
+  }
   if (voiceToggleBtn) {
-    voiceToggleBtn.classList.toggle('on', edu.voiceEnabled);
+    voiceToggleBtn.classList.toggle('on', edu.voiceEnabled && !isMuted());
     voiceToggleBtn.textContent = edu.voiceEnabled ? 'ON' : 'OFF';
   }
   if (missionsToggleBtn) {
     missionsToggleBtn.classList.toggle('on', edu.missionsEnabled);
     missionsToggleBtn.textContent = edu.missionsEnabled ? 'ON' : 'OFF';
   }
+  updateSoundButtonIcon();
 }
 
 function buildParentModalUI() {
@@ -372,13 +407,44 @@ if (copyShareBtn) {
   });
 }
 
+if (muteToggleBtn) {
+  muteToggleBtn.addEventListener('click', () => {
+    const nextMuted = !isMuted();
+    setMuted(nextMuted);
+    if (!nextMuted && isSfxEnabled()) {
+      ensureAudio();
+      playPopSound(1);
+    }
+    syncParentModalUI();
+  });
+}
+
+if (sfxToggleBtn) {
+  sfxToggleBtn.addEventListener('click', () => {
+    const nextSfx = !isSfxEnabled();
+    setSfxEnabled(nextSfx);
+    if (nextSfx && isMuted()) {
+      setMuted(false);
+    }
+    if (nextSfx) {
+      ensureAudio();
+      playPopSound(2);
+    }
+    syncParentModalUI();
+  });
+}
+
 if (voiceToggleBtn) {
   voiceToggleBtn.addEventListener('click', () => {
+    const nextVoice = !edu.voiceEnabled;
+    setVoiceEnabled(nextVoice);
+    if (nextVoice && isMuted()) {
+      setMuted(false);
+    }
     ensureAudio();
-    setVoiceEnabled(!edu.voiceEnabled);
     playPopSound(2);
     syncParentModalUI();
-    if (edu.voiceEnabled) {
+    if (nextVoice) {
       speak('Hi ' + edu.childName + '!');
     }
   });
@@ -451,10 +517,21 @@ function closeGarage() {
   spawnConfetti(truck.x, truck.y - 60 * truck.scale, 22);
 }
 
+function applyTruckScale() {
+  const baseScale = state.W < 480 ? 0.84 : 1.05;
+  const sizeDef = TRUCK_SIZES.find((s) => s.id === customTruck.size) || TRUCK_SIZES[1];
+  truck.scale = baseScale * sizeDef.mult;
+}
+
 function syncGarageSelection() {
   presetRow.querySelectorAll('.swatch-btn').forEach((b, i) => {
     b.classList.toggle('selected', i === state.truckIndex);
   });
+  if (sizeRow) {
+    sizeRow.querySelectorAll('.swatch-btn').forEach((b) => {
+      b.classList.toggle('selected', b.dataset.size === customTruck.size);
+    });
+  }
   colorRow.querySelectorAll('.swatch-btn').forEach((b) => {
     b.classList.toggle('selected', b.dataset.color === customTruck.bodyMain);
   });
@@ -487,6 +564,26 @@ function buildGarageUI() {
     });
     presetRow.appendChild(btn);
   });
+
+  if (sizeRow) {
+    sizeRow.innerHTML = '';
+    TRUCK_SIZES.forEach((sz, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'swatch-btn label-btn';
+      btn.dataset.size = sz.id;
+      btn.textContent = sz.label;
+      btn.addEventListener('click', () => {
+        ensureAudio();
+        customTruck.size = sz.id;
+        applyTruckScale();
+        truck.suspVel -= 150;
+        playPopSound(idx + 1);
+        syncGarageSelection();
+      });
+      sizeRow.appendChild(btn);
+    });
+  }
 
   colorRow.innerHTML = '';
   PAINT_COLORS.forEach((c) => {
@@ -622,7 +719,7 @@ function resize() {
   ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
 
   state.groundY = Math.floor(state.H * 0.79);
-  truck.scale = state.W < 480 ? 0.86 : 1.05;
+  applyTruckScale();
   if (truck.onGround) {
     truck.y = state.groundY;
   }
@@ -1067,10 +1164,20 @@ truckBtns.forEach((btn, idx) => {
 sceneBtn.addEventListener('click', cycleScene);
 
 soundBtn.addEventListener('click', () => {
-  const next = !isSoundEnabled();
-  setSoundEnabled(next);
-  soundIcon.textContent = next ? '🔊' : '🔇';
-  if (next) playPopSound(1);
+  const effectivelySilent = isMuted() || (!isSfxEnabled() && !edu.voiceEnabled);
+  if (effectivelySilent) {
+    setMuted(false);
+    if (!isSfxEnabled() && !edu.voiceEnabled) {
+      setSfxEnabled(true);
+    }
+    if (isSfxEnabled()) {
+      ensureAudio();
+      playPopSound(1);
+    }
+  } else {
+    setMuted(true);
+  }
+  syncParentModalUI();
 });
 
 starBadgeEl.addEventListener('click', () => {

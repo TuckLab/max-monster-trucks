@@ -1,4 +1,4 @@
-const CACHE_NAME = 'max-monster-trucks-v4';
+const CACHE_NAME = 'max-monster-trucks-v5';
 const PRECACHE_URLS = [
   './',
   './index.html',

@@ -4,7 +4,7 @@
 
 import { TRUCKS } from './config.js';
 import { state, truck, customTruck, getCurrentScene } from './state.js';
-import { isSoundEnabled, playChimeSound } from './audio.js';
+import { isMuted, playChimeSound } from './audio.js';
 
 export const LEARNING_MODES = [
   { id: 'free', label: '🎮 Free Play', desc: 'Classic sandbox play' },
@@ -139,7 +139,7 @@ if (state.truckIndex === 5) {
 // FRIENDLY VOICE ENGINE (Web Speech API - 100% offline/built-in)
 // ------------------------------------------------------------
 export function speak(text, opts = {}) {
-  if (!edu.voiceEnabled || !isSoundEnabled()) return;
+  if (!edu.voiceEnabled || isMuted()) return;
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
 
   const now = performance.now();

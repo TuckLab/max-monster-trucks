@@ -104,6 +104,12 @@ export const EYE_STYLES = [
   { id: 'stars', label: '🤩 Star' }
 ];
 
+export const TRUCK_SIZES = [
+  { id: 'mini', label: '🐣 Mini', mult: 0.72 },
+  { id: 'normal', label: '🚚 Normal', mult: 1.0 },
+  { id: 'mega', label: '🦖 Mega', mult: 1.32 }
+];
+
 export const HORN_STYLES = [
   { id: 'airhorn', label: '📯 Horn', callout: 'BEEP BEEP! 🎵', color: '#fef08a' },
   { id: 'sleigh', label: '🔔 Jingle', callout: 'JINGLE BELLS! 🔔', color: '#fde047' },

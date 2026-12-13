@@ -3,18 +3,56 @@
 // ============================================================
 
 let audioCtx = null;
-let soundEnabled = true;
+
+function loadAudioBool(key, fallback) {
+  try {
+    const val = localStorage.getItem(key);
+    if (val === 'true') return true;
+    if (val === 'false') return false;
+  } catch (e) {}
+  return fallback;
+}
+
+let sfxEnabled = loadAudioBool('mmt_sfx_enabled', true);
+let muted = loadAudioBool('mmt_muted', false);
+
+export function isSfxEnabled() {
+  return sfxEnabled;
+}
+
+export function setSfxEnabled(enabled) {
+  sfxEnabled = Boolean(enabled);
+  try {
+    localStorage.setItem('mmt_sfx_enabled', String(sfxEnabled));
+  } catch (e) {}
+}
+
+export function isMuted() {
+  return muted;
+}
+
+export function setMuted(isNowMuted) {
+  muted = Boolean(isNowMuted);
+  try {
+    localStorage.setItem('mmt_muted', String(muted));
+  } catch (e) {}
+  if (muted && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch (e) {}
+  }
+}
 
 export function isSoundEnabled() {
-  return soundEnabled;
+  return !muted && sfxEnabled;
 }
 
 export function setSoundEnabled(enabled) {
-  soundEnabled = Boolean(enabled);
+  setMuted(!enabled);
 }
 
 export function ensureAudio() {
-  if (!soundEnabled) return null;
+  if (muted || !sfxEnabled) return null;
   if (!audioCtx) {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (Ctx) {

@@ -38,7 +38,7 @@
         <button type="button" id="sceneBtn" class="pill-btn" aria-label="Change Scenery" title="Change World">
           <span id="sceneIcon">☀️</span>
         </button>
-        <button type="button" id="soundBtn" class="pill-btn" aria-label="Toggle Sound" title="Toggle Sound">
+        <button type="button" id="soundBtn" class="pill-btn" aria-label="Mute or Unmute Sound" title="Mute / Unmute">
           <span id="soundIcon">🔊</span>
         </button>
         <button type="button" id="parentBtn" class="pill-btn parent-btn" aria-label="Parent Settings (Hold to Open)" title="Hold for Parent Settings">
@@ -48,10 +48,12 @@
       </div>
     </div>
 
-    <div id="gameTitle" class="game-title">Max's Monster Trucks</div>
-    <div id="eduBar" aria-live="polite"></div>
+    <div class="hud-center-stack">
+      <div id="gameTitle" class="game-title">Max's Monster Trucks</div>
+      <div id="eduBar" aria-live="polite"></div>
+      <div id="welcome-banner">Tap anywhere, Max — or press the big buttons!</div>
+    </div>
     <div id="parentHint">Hold ⚙️ briefly for Parent Settings</div>
-    <div id="welcome-banner">Tap anywhere, Max — or press the big buttons!</div>
 
     <div id="canvas-wrap">
       <canvas id="gameCanvas"></canvas>
@@ -95,6 +97,11 @@
         <div class="garage-section">
           <div class="garage-label">Pick a Truck</div>
           <div id="presetRow" class="swatch-row"></div>
+        </div>
+
+        <div class="garage-section">
+          <div class="garage-label">Truck Size</div>
+          <div id="sizeRow" class="swatch-row cols-3"></div>
         </div>
 
         <div class="garage-section">
@@ -148,14 +155,32 @@
         </div>
 
         <div class="garage-section">
-          <div class="garage-label">Extras</div>
+          <div class="garage-label">Sound &amp; Audio</div>
           <div class="toggle-row">
             <div class="toggle-info">
-              <div class="toggle-title">🗣️ Friendly Voice</div>
+              <div class="toggle-title">🔇 Mute All</div>
+              <div class="toggle-sub">Silences both sound effects and narration</div>
+            </div>
+            <button type="button" id="muteToggleBtn" class="toggle-pill">OFF</button>
+          </div>
+          <div class="toggle-row">
+            <div class="toggle-info">
+              <div class="toggle-title">🎵 Sound Effects</div>
+              <div class="toggle-sub">Engines, horns, jumps, splashes &amp; chimes</div>
+            </div>
+            <button type="button" id="sfxToggleBtn" class="toggle-pill on">ON</button>
+          </div>
+          <div class="toggle-row">
+            <div class="toggle-info">
+              <div class="toggle-title">🗣️ Voice Narration</div>
               <div class="toggle-sub">Reads numbers, colors, letters &amp; cheers</div>
             </div>
             <button type="button" id="voiceToggleBtn" class="toggle-pill on">ON</button>
           </div>
+        </div>
+
+        <div class="garage-section">
+          <div class="garage-label">Gameplay</div>
           <div class="toggle-row">
             <div class="toggle-info">
               <div class="toggle-title">🎯 Mini-Missions</div>
