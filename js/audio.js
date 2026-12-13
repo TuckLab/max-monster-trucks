@@ -192,26 +192,215 @@ export function playBoingSound() {
   lfo.stop(now + 0.5);
 }
 
+// Helper: create a short white-noise buffer with exponential decay
+function createNoiseBuffer(ctx, duration, decayScale = 0.45) {
+  const bufSize = Math.max(1, Math.floor(ctx.sampleRate * duration));
+  const buffer = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufSize; i++) {
+    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * decayScale));
+  }
+  return buffer;
+}
+
+// Helper: warm struck bell / glockenspiel note (fundamental + metallic harmonic overtone)
+function playBellNote(ctx, freq, startTime, duration = 0.45, volume = 0.12) {
+  // Fundamental warm tone
+  const osc1 = ctx.createOscillator();
+  const g1 = ctx.createGain();
+  osc1.type = 'sine';
+  osc1.frequency.setValueAtTime(freq, startTime);
+  g1.gain.setValueAtTime(0.0001, startTime);
+  g1.gain.linearRampToValueAtTime(volume, startTime + 0.008);
+  g1.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+  osc1.connect(g1);
+  g1.connect(ctx.destination);
+  osc1.start(startTime);
+  osc1.stop(startTime + duration + 0.02);
+
+  // Shimmering bell overtone (2.756x inharmonic brass/chime partial, decays fast)
+  const osc2 = ctx.createOscillator();
+  const g2 = ctx.createGain();
+  osc2.type = 'sine';
+  osc2.frequency.setValueAtTime(freq * 2.756, startTime);
+  g2.gain.setValueAtTime(0.0001, startTime);
+  g2.gain.linearRampToValueAtTime(volume * 0.35, startTime + 0.004);
+  g2.gain.exponentialRampToValueAtTime(0.0001, startTime + duration * 0.32);
+  osc2.connect(g2);
+  g2.connect(ctx.destination);
+  osc2.start(startTime);
+  osc2.stop(startTime + duration * 0.35 + 0.02);
+}
+
 export function playSleighBellsSound() {
   const ctx = ensureAudio();
   if (!ctx) return;
   const now = ctx.currentTime;
-  const freqs = [2093, 2637, 3136, 2349, 2793];
-  [0, 0.09, 0.18, 0.3].forEach((offset) => {
-    freqs.forEach((f, idx) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(f + (idx * 23), now + offset);
-      gain.gain.setValueAtTime(0.001, now + offset);
-      gain.gain.linearRampToValueAtTime(0.045, now + offset + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.16);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now + offset);
-      osc.stop(now + offset + 0.18);
-    });
+
+  // 1. Crisp metallic sleigh-bell shaker rhythm (high-pass + resonant bandpass noise)
+  const shakeTimes = [0, 0.13, 0.26, 0.4];
+  shakeTimes.forEach((offset, idx) => {
+    const dur = idx === 3 ? 0.24 : 0.12;
+    const src = ctx.createBufferSource();
+    src.buffer = createNoiseBuffer(ctx, dur, idx === 3 ? 0.5 : 0.38);
+
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.setValueAtTime(5200, now + offset);
+
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(7200 + idx * 350, now + offset);
+    bp.Q.setValueAtTime(3.2, now + offset);
+
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.001, now + offset);
+    ng.gain.linearRampToValueAtTime(0.26, now + offset + 0.012);
+    ng.gain.exponentialRampToValueAtTime(0.001, now + offset + dur);
+
+    src.connect(hp);
+    hp.connect(bp);
+    bp.connect(ng);
+    ng.connect(ctx.destination);
+    src.start(now + offset);
   });
+
+  // 2. Joyful "Jingle Bells" glockenspiel chime motif (E6 - E6 - E6 - G6!)
+  const melody = [
+    { f: 1318.5, t: 0.0, d: 0.22, v: 0.11 },
+    { f: 1318.5, t: 0.13, d: 0.22, v: 0.11 },
+    { f: 1318.5, t: 0.26, d: 0.34, v: 0.13 },
+    { f: 1567.98, t: 0.4, d: 0.45, v: 0.12 }
+  ];
+  melody.forEach((n) => {
+    playBellNote(ctx, n.f, now + n.t, n.d, n.v);
+  });
+}
+
+export function playSantaSound() {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  playSleighBellsSound();
+  const now = ctx.currentTime;
+  // Jolly warm "Ho! Ho! Ho!" bouncy low-mid brassy notes layered with sleigh bells
+  [
+    { f: 261.63, t: 0.04 },
+    { f: 329.63, t: 0.22 },
+    { f: 392.0, t: 0.4 }
+  ].forEach(({ f, t }) => {
+    const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(f * 0.92, now + t);
+    osc.frequency.exponentialRampToValueAtTime(f, now + t + 0.05);
+    osc.frequency.exponentialRampToValueAtTime(f * 0.85, now + t + 0.15);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(950, now + t);
+
+    gain.gain.setValueAtTime(0.001, now + t);
+    gain.gain.linearRampToValueAtTime(0.18, now + t + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + t + 0.16);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now + t);
+    osc.stop(now + t + 0.18);
+  });
+}
+
+export function playCloudSound(isSnow = false) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+
+  if (isSnow) {
+    // Soft frosty snow-puff breeze + crystalline snow chimes
+    const puff = ctx.createBufferSource();
+    puff.buffer = createNoiseBuffer(ctx, 0.45, 0.55);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.setValueAtTime(1.8, now);
+    filter.frequency.setValueAtTime(1600, now);
+    filter.frequency.exponentialRampToValueAtTime(650, now + 0.42);
+    const pg = ctx.createGain();
+    pg.gain.setValueAtTime(0.001, now);
+    pg.gain.linearRampToValueAtTime(0.18, now + 0.05);
+    pg.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
+    puff.connect(filter);
+    filter.connect(pg);
+    pg.connect(ctx.destination);
+    puff.start(now);
+
+    [1567.98, 1760, 2093, 1396.91].forEach((freq, i) => {
+      playBellNote(ctx, freq, now + 0.05 + i * 0.075, 0.38, 0.075);
+    });
+    return;
+  }
+
+  // Rain cloud: soft rain-shower whoosh + playful water-drop plinks!
+  const rain = ctx.createBufferSource();
+  rain.buffer = createNoiseBuffer(ctx, 0.52, 0.6);
+  const rainFilter = ctx.createBiquadFilter();
+  rainFilter.type = 'bandpass';
+  rainFilter.Q.setValueAtTime(1.1, now);
+  rainFilter.frequency.setValueAtTime(1800, now);
+  rainFilter.frequency.exponentialRampToValueAtTime(850, now + 0.48);
+  const rg = ctx.createGain();
+  rg.gain.setValueAtTime(0.001, now);
+  rg.gain.linearRampToValueAtTime(0.22, now + 0.06);
+  rg.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+  rain.connect(rainFilter);
+  rainFilter.connect(rg);
+  rg.connect(ctx.destination);
+  rain.start(now);
+
+  // Cute water-drop bloop/plip droplets falling from the cloud
+  [
+    { t: 0.04, f: 420 },
+    { t: 0.12, f: 560 },
+    { t: 0.21, f: 480 },
+    { t: 0.3, f: 640 },
+    { t: 0.38, f: 520 }
+  ].forEach(({ t, f }) => {
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(f * 0.65, now + t);
+    osc.frequency.exponentialRampToValueAtTime(f * 1.45, now + t + 0.055);
+    g.gain.setValueAtTime(0.001, now + t);
+    g.gain.linearRampToValueAtTime(0.11, now + t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.001, now + t + 0.07);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(now + t);
+    osc.stop(now + t + 0.08);
+  });
+}
+
+export function playSunMoonSound(isNight = false, isSnow = false) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  if (isSnow) {
+    playSleighBellsSound();
+    return;
+  }
+  const now = ctx.currentTime;
+  if (isNight) {
+    // Dreamy twinkling lullaby celesta chord for the smiling Moon
+    const moonNotes = [783.99, 659.25, 1046.5, 1318.5, 1567.98];
+    moonNotes.forEach((f, i) => {
+      playBellNote(ctx, f, now + i * 0.085, 0.65, 0.095);
+    });
+  } else {
+    // Cheerful sunny harp/glockenspiel sparkle for the spinning Sun
+    const sunNotes = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98];
+    sunNotes.forEach((f, i) => {
+      playBellNote(ctx, f, now + i * 0.055, 0.52, 0.11);
+    });
+  }
 }
 
 export function playDinoRoarSound() {
@@ -368,21 +557,20 @@ export function playBubbleWashSound() {
   const ctx = ensureAudio();
   if (!ctx) return;
   const now = ctx.currentTime;
-  // Sparkling bubbly pops!
   [0, 0.06, 0.13, 0.2, 0.28, 0.36].forEach((offset, i) => {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'sine';
-    const base = 340 + i * 95;
-    osc.frequency.setValueAtTime(base, now + offset);
-    osc.frequency.exponentialRampToValueAtTime(base * 1.9, now + offset + 0.07);
+    const base = 320 + i * 75;
+    osc.frequency.setValueAtTime(base * 0.75, now + offset);
+    osc.frequency.exponentialRampToValueAtTime(base * 1.75, now + offset + 0.065);
     gain.gain.setValueAtTime(0.001, now + offset);
-    gain.gain.linearRampToValueAtTime(0.16, now + offset + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.09);
+    gain.gain.linearRampToValueAtTime(0.15, now + offset + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.085);
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start(now + offset);
-    osc.stop(now + offset + 0.1);
+    osc.stop(now + offset + 0.095);
   });
   playSplashSound();
 }
@@ -394,17 +582,7 @@ export function playGiftOpenSound() {
   const now = ctx.currentTime;
   const notes = [587.33, 739.99, 880, 1174.66, 1479.98];
   notes.forEach((freq, i) => {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(freq, now + 0.04 + i * 0.055);
-    gain.gain.setValueAtTime(0.001, now + 0.04 + i * 0.055);
-    gain.gain.linearRampToValueAtTime(0.15, now + 0.055 + i * 0.055);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28 + i * 0.055);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now + 0.04 + i * 0.055);
-    osc.stop(now + 0.3 + i * 0.055);
+    playBellNote(ctx, freq, now + 0.04 + i * 0.055, 0.42, 0.11);
   });
 }
 
@@ -412,19 +590,25 @@ export function playIceSlideSound() {
   const ctx = ensureAudio();
   if (!ctx) return;
   const now = ctx.currentTime;
-  const notes = [1046.5, 1318.5, 1568, 2093];
-  notes.forEach((freq, i) => {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(freq, now + i * 0.04);
-    gain.gain.setValueAtTime(0.001, now + i * 0.04);
-    gain.gain.linearRampToValueAtTime(0.09, now + i * 0.04 + 0.01);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.04 + 0.16);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now + i * 0.04);
-    osc.stop(now + i * 0.04 + 0.18);
+  // Crisp ice-skate whoosh + shimmering ice crystals
+  const whoosh = ctx.createBufferSource();
+  whoosh.buffer = createNoiseBuffer(ctx, 0.36, 0.5);
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.Q.setValueAtTime(2.5, now);
+  filter.frequency.setValueAtTime(2600, now);
+  filter.frequency.exponentialRampToValueAtTime(1100, now + 0.34);
+  const wg = ctx.createGain();
+  wg.gain.setValueAtTime(0.001, now);
+  wg.gain.linearRampToValueAtTime(0.18, now + 0.04);
+  wg.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+  whoosh.connect(filter);
+  filter.connect(wg);
+  wg.connect(ctx.destination);
+  whoosh.start(now);
+
+  [1046.5, 1318.5, 1568, 2093].forEach((freq, i) => {
+    playBellNote(ctx, freq, now + i * 0.045, 0.28, 0.07);
   });
 }
 
@@ -432,14 +616,8 @@ export function playCrushSound() {
   const ctx = ensureAudio();
   if (!ctx) return;
   const now = ctx.currentTime;
-  const bufSize = Math.floor(ctx.sampleRate * 0.16);
-  const buffer = ctx.createBuffer(1, bufSize, ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < bufSize; i++) {
-    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.35));
-  }
   const noise = ctx.createBufferSource();
-  noise.buffer = buffer;
+  noise.buffer = createNoiseBuffer(ctx, 0.16, 0.35);
   const filter = ctx.createBiquadFilter();
   filter.type = 'bandpass';
   filter.frequency.setValueAtTime(600, now);
@@ -468,32 +646,42 @@ export function playPopSound(pitchOffset) {
   const ctx = ensureAudio();
   if (!ctx) return;
   const now = ctx.currentTime;
+
+  // Crisp balloon-pop snap burst
+  const snap = ctx.createBufferSource();
+  snap.buffer = createNoiseBuffer(ctx, 0.04, 0.25);
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.setValueAtTime(1400 + (pitchOffset || 0) * 180, now);
+  const ng = ctx.createGain();
+  ng.gain.setValueAtTime(0.22, now);
+  ng.gain.exponentialRampToValueAtTime(0.001, now + 0.038);
+  snap.connect(filter);
+  filter.connect(ng);
+  ng.connect(ctx.destination);
+  snap.start(now);
+
+  // Warm juicy bubble-pop thump
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
   osc.type = 'sine';
-  const base = 420 + (pitchOffset || 0) * 60;
-  osc.frequency.setValueAtTime(base, now);
-  osc.frequency.exponentialRampToValueAtTime(base * 2.1, now + 0.08);
+  const base = 280 + (pitchOffset || 0) * 45;
+  osc.frequency.setValueAtTime(base * 1.4, now);
+  osc.frequency.exponentialRampToValueAtTime(base * 0.55, now + 0.065);
   gain.gain.setValueAtTime(0.2, now);
-  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
   osc.connect(gain);
   gain.connect(ctx.destination);
   osc.start(now);
-  osc.stop(now + 0.11);
+  osc.stop(now + 0.085);
 }
 
 export function playSplashSound() {
   const ctx = ensureAudio();
   if (!ctx) return;
   const now = ctx.currentTime;
-  const bufSize = Math.floor(ctx.sampleRate * 0.22);
-  const buffer = ctx.createBuffer(1, bufSize, ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < bufSize; i++) {
-    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.4));
-  }
   const src = ctx.createBufferSource();
-  src.buffer = buffer;
+  src.buffer = createNoiseBuffer(ctx, 0.22, 0.4);
   const filter = ctx.createBiquadFilter();
   filter.type = 'bandpass';
   filter.frequency.setValueAtTime(1100, now);
@@ -513,17 +701,7 @@ export function playChimeSound() {
   const now = ctx.currentTime;
   const notes = [523.25, 659.25, 783.99, 1046.5];
   notes.forEach((freq, i) => {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(freq, now + i * 0.06);
-    gain.gain.setValueAtTime(0.001, now + i * 0.06);
-    gain.gain.linearRampToValueAtTime(0.14, now + i * 0.06 + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.06 + 0.22);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now + i * 0.06);
-    osc.stop(now + i * 0.06 + 0.24);
+    playBellNote(ctx, freq, now + i * 0.065, 0.48, 0.11);
   });
 }
 

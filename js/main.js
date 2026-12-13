@@ -26,6 +26,9 @@ import {
   playBoingSound,
   playBubbleWashSound,
   playSleighBellsSound,
+  playSantaSound,
+  playCloudSound,
+  playSunMoonSound,
   playDinoRoarSound,
   playUfoSound,
   playAlienSound,
@@ -770,7 +773,8 @@ function handleCanvasPointer(clientX, clientY) {
     const ssx = s.x - state.cameraX;
     if (Math.hypot(sx - (ssx + 15), sy - s.y) < 75 && s.tapCooldown <= 0) {
       s.tapCooldown = 0.6;
-      playSleighBellsSound();
+      playSantaSound();
+      speak('Ho ho ho!');
       spawnConfetti(s.x, s.y + 10, 22);
       addStars(15, s.x, s.y + 20);
       state.floatingTexts.push({
@@ -841,7 +845,7 @@ function handleCanvasPointer(clientX, clientY) {
   if (Math.hypot(sx - sunX, sy - sunY) < 55) {
     state.sunSpin = 1.0;
     if (sc.isSnow) {
-      playSleighBellsSound();
+      playSunMoonSound(false, true);
       summonSantaSleigh();
     } else if (sc.isSpace) {
       playCosmicBounceSound();
@@ -849,7 +853,7 @@ function handleCanvasPointer(clientX, clientY) {
       spawnComet();
       summonUfo();
     } else {
-      playChimeSound();
+      playSunMoonSound(sc.isNight, false);
     }
     spawnParticles(state.cameraX + sunX, sunY, 16, {
       colors: sc.isSpace ? ['#38bdf8', '#4ade80', '#fef08a', '#ffffff'] : ['#fef08a', '#facc15', '#ffffff'],
@@ -869,7 +873,7 @@ function handleCanvasPointer(clientX, clientY) {
       const cx = ((c.x - state.cameraX * 0.18) % (state.W + 240) + (state.W + 240)) % (state.W + 240) - 120;
       if (Math.hypot(sx - cx, sy - c.y) < 55 * c.scale) {
         c.puff = 1.0;
-        playPopSound(3);
+        playCloudSound(sc.isSnow);
         spawnParticles(state.cameraX + cx, c.y + 15, sc.isSnow ? 16 : 12, {
           minAng: Math.PI * 0.2,
           maxAng: Math.PI * 0.8,
