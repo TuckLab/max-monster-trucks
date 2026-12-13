@@ -44,14 +44,21 @@ import {
   speakVocab,
   tickEduIdle
 } from './edu.js';
+import {
+  parentSettings,
+  tickSessionTimer,
+  isTruckSleeping
+} from './parent-controls.js';
 
 export function triggerDriveBurst() {
+  if (isTruckSleeping()) return;
   ensureAudio();
   const sc = getCurrentScene();
   truck.reversePulse = 0;
   truck.drivePulse = 0.55;
-  truck.vx = Math.max(truck.vx, 340);
-  truck.suspVel -= 120;
+  const burstSpeed = parentSettings.calmMode ? 260 : 340;
+  truck.vx = Math.max(truck.vx, burstSpeed);
+  truck.suspVel -= parentSettings.calmMode ? 85 : 120;
   playEngineRev(false);
   spawnParticles(truck.x - 52 * truck.scale, truck.y - 10, 6, {
     minAng: Math.PI * 0.7,
@@ -68,14 +75,15 @@ export function triggerDriveBurst() {
 }
 
 export function triggerReverseBurst() {
+  if (isTruckSleeping()) return;
   ensureAudio();
   const sc = getCurrentScene();
   truck.drivePulse = 0;
   truck.turboTimer = 0;
   truck.iceSlideTimer = 0;
   truck.reversePulse = 0.45;
-  truck.vx = Math.min(truck.vx, -240);
-  truck.suspVel -= 100;
+  truck.vx = Math.min(truck.vx, parentSettings.calmMode ? -190 : -240);
+  truck.suspVel -= parentSettings.calmMode ? 75 : 100;
   playEngineRev(false);
   speakVocab('Back up!');
   spawnParticles(truck.x + 48 * truck.scale, truck.y - 10, 5, {
@@ -93,15 +101,19 @@ export function triggerReverseBurst() {
 }
 
 export function triggerJump(mega, isTrampoline = false, isCosmic = false) {
+  if (isTruckSleeping()) return;
   ensureAudio();
   const sc = getCurrentScene();
   // Low-gravity Space Moon gets gentler impulse so arcs soar smoothly in slow-mo!
   const gravFactor = sc.isSpace ? 0.72 : 1.0;
+  const calmBoost = parentSettings.calmMode ? 0.88 : (parentSettings.agePreset === 'bigkid' ? 1.06 : 1.0);
+  const spinScale = parentSettings.calmMode ? 0.55 : (parentSettings.agePreset === 'bigkid' ? 1.18 : 1.0);
   const baseBoost = isCosmic ? 660 : (isTrampoline ? 760 : (mega ? 650 : 540));
-  truck.vy = -baseBoost * gravFactor;
+  truck.vy = -baseBoost * gravFactor * calmBoost;
   truck.onGround = false;
-  truck.vx = Math.max(truck.vx, isTrampoline || isCosmic ? 350 : (mega ? 390 : 250));
-  truck.angVel = (isTrampoline ? -6.8 : (mega ? -5.8 : -4.8)) * (sc.isSpace ? 0.7 : 1);
+  const jumpVx = isTrampoline || isCosmic ? 350 : (mega ? 390 : 250);
+  truck.vx = Math.max(truck.vx, parentSettings.calmMode ? jumpVx * 0.75 : jumpVx);
+  truck.angVel = (isTrampoline ? -6.8 : (mega ? -5.8 : -4.8)) * (sc.isSpace ? 0.7 : 1) * spinScale;
   truck.happyTimer = isTrampoline || isCosmic ? 1.5 : 1.1;
 
   if (isCosmic) {
@@ -131,15 +143,20 @@ export function triggerJump(mega, isTrampoline = false, isCosmic = false) {
 }
 
 export function triggerBlastOff() {
+  if (isTruckSleeping()) return;
   ensureAudio();
   const sc = getCurrentScene();
-  truck.vy = sc.isSpace ? -590 : -820;
+  const calmScale = parentSettings.calmMode ? 0.85 : (parentSettings.agePreset === 'bigkid' ? 1.05 : 1.0);
+  const spinScale = parentSettings.calmMode ? 0.52 : (parentSettings.agePreset === 'bigkid' ? 1.2 : 1.0);
+  truck.vy = (sc.isSpace ? -590 : -820) * calmScale;
   truck.onGround = false;
-  truck.vx = Math.max(truck.vx, 340);
-  truck.angVel = sc.isSpace ? -5.4 : -7.8;
+  truck.vx = Math.max(truck.vx, parentSettings.calmMode ? 260 : 340);
+  truck.angVel = (sc.isSpace ? -5.4 : -7.8) * spinScale;
   truck.blastTimer = 0.85;
   truck.happyTimer = 1.6;
-  state.screenShake = 8;
+  if (!parentSettings.calmMode) {
+    state.screenShake = 8;
+  }
   playBlastOffSound();
   recordMissionEvent('jump');
   speakVocab('Blast off!');
@@ -168,12 +185,13 @@ export function triggerBlastOff() {
 }
 
 export function triggerHonk() {
+  if (isTruckSleeping()) return;
   ensureAudio();
   const sc = getCurrentScene();
   const hornDef = HORN_STYLES.find((h) => h.id === customTruck.horn) || HORN_STYLES[0];
   truck.honkTimer = 0.55;
   truck.headlightFlash = 0.65;
-  truck.suspVel -= 190;
+  truck.suspVel -= parentSettings.calmMode ? 130 : 190;
   truck.happyTimer = 0.8;
   playHonkSound(state.truckIndex, hornDef.id);
 
@@ -228,24 +246,31 @@ export function triggerHonk() {
 }
 
 export function triggerTurbo() {
+  if (isTruckSleeping()) return;
   ensureAudio();
   truck.reversePulse = 0;
   truck.turboTimer = 1.45;
-  truck.vx = Math.max(truck.vx, 560);
-  truck.suspVel -= 160;
+  truck.vx = Math.max(truck.vx, parentSettings.calmMode ? 420 : 560);
+  truck.suspVel -= parentSettings.calmMode ? 110 : 160;
   truck.happyTimer = 1.3;
-  state.screenShake = 6;
+  if (!parentSettings.calmMode) {
+    state.screenShake = 6;
+  }
   playEngineRev(true);
   speakVocab('Go fast!');
   spawnConfetti(truck.x - 40 * truck.scale, truck.y - 50 * truck.scale, 16);
 }
 
 export function triggerSmashDrop() {
+  if (isTruckSleeping()) return;
   ensureAudio();
   const sc = getCurrentScene();
   const dropX = truck.x + 175;
   let dropType = 'car';
-  if (sc.isSnow) {
+  if (parentSettings.agePreset === 'toddler') {
+    // Little Toddler "Surprise!" button favors mystery gifts and bouncy toys
+    dropType = Math.random() < 0.7 ? 'gift' : (Math.random() < 0.5 ? 'trampoline' : 'car');
+  } else if (sc.isSnow) {
     dropType = Math.random() < 0.5 ? 'gift' : 'snowball';
   } else if (sc.isSpace) {
     dropType = Math.random() < 0.45 ? 'gift' : 'meteor';
@@ -274,7 +299,7 @@ export function triggerSmashDrop() {
     popped: false
   });
   truck.reversePulse = 0;
-  truck.vx = Math.max(truck.vx, 360);
+  truck.vx = Math.max(truck.vx, parentSettings.calmMode ? 260 : 360);
   truck.drivePulse = 0.6;
   playPopSound(1);
   spawnParticles(dropX, state.groundY - 30, 12, {
@@ -293,29 +318,43 @@ export function update(dt) {
   const now = performance.now() / 1000;
   const sc = getCurrentScene();
   const worldGravity = sc.gravity || 1280;
+  const sleeping = isTruckSleeping();
 
-  if (!state.modalOpen) {
+  tickSessionTimer(dt, state.modalOpen || !state.interacted);
+
+  if (!state.modalOpen && !sleeping) {
     tickEduIdle(dt);
   }
 
-  // Horizontal drive
-  if (input.holdingGo || input.holdingRight) {
+  // Horizontal drive (gently coasts to rest if truck is sleeping!)
+  if (sleeping) {
+    input.holdingGo = false;
+    input.holdingReverse = false;
+    input.holdingRight = false;
+    input.holdingLeft = false;
+    truck.drivePulse = 0;
     truck.reversePulse = 0;
-    truck.vx += 720 * dt;
+    truck.turboTimer = 0;
+    truck.iceSlideTimer = 0;
+    truck.vx *= Math.pow(0.08, dt);
+    if (Math.abs(truck.vx) < 4) truck.vx = 0;
+  } else if (input.holdingGo || input.holdingRight) {
+    truck.reversePulse = 0;
+    truck.vx += (parentSettings.calmMode ? 520 : 720) * dt;
   } else if (input.holdingReverse || input.holdingLeft) {
     truck.drivePulse = 0;
-    truck.vx -= 680 * dt;
+    truck.vx -= (parentSettings.calmMode ? 480 : 680) * dt;
   } else if (truck.drivePulse > 0) {
     truck.drivePulse -= dt;
-    truck.vx += 320 * dt;
+    truck.vx += (parentSettings.calmMode ? 220 : 320) * dt;
   } else if (truck.reversePulse > 0) {
     truck.reversePulse -= dt;
-    truck.vx -= 260 * dt;
+    truck.vx -= (parentSettings.calmMode ? 190 : 260) * dt;
   }
 
   if (truck.turboTimer > 0) {
     truck.turboTimer -= dt;
-    truck.vx = Math.max(truck.vx, 540);
+    truck.vx = Math.max(truck.vx, parentSettings.calmMode ? 400 : 540);
     spawnParticles(truck.x - 58 * truck.scale, truck.y - 46 * truck.scale, 2, {
       minAng: Math.PI * 0.85,
       maxAng: Math.PI * 1.15,
@@ -331,7 +370,7 @@ export function update(dt) {
 
   if (truck.iceSlideTimer > 0) {
     truck.iceSlideTimer -= dt;
-    truck.vx = Math.max(truck.vx, 500);
+    truck.vx = Math.max(truck.vx, parentSettings.calmMode ? 360 : 500);
     if (truck.onGround && Math.random() < 0.6) {
       spawnParticles(truck.x - 20 * truck.scale, state.groundY - 4, 2, {
         minAng: -Math.PI * 0.9,
@@ -371,11 +410,14 @@ export function update(dt) {
   }
 
   // Friction & speed clamp
-  const maxSpd = truck.turboTimer > 0 ? 640 : (truck.iceSlideTimer > 0 ? 580 : 420);
+  const calmSpdCap = parentSettings.calmMode ? 310 : 420;
+  const calmTurboCap = parentSettings.calmMode ? 440 : 640;
+  const maxSpd = truck.turboTimer > 0 ? calmTurboCap : (truck.iceSlideTimer > 0 ? (parentSettings.calmMode ? 400 : 580) : calmSpdCap);
   if (truck.vx > maxSpd) truck.vx = maxSpd;
   if (truck.vx < -280) truck.vx = -280;
 
   if (
+    !sleeping &&
     !input.holdingGo &&
     !input.holdingReverse &&
     !input.holdingRight &&
@@ -438,7 +480,9 @@ export function update(dt) {
       truck.angVel = 0;
       truck.angle = 0;
       truck.suspVel += 260 * impact;
-      state.screenShake = Math.max(state.screenShake, 5 * impact);
+      if (!parentSettings.calmMode) {
+        state.screenShake = Math.max(state.screenShake, 5 * impact);
+      }
       if (impact > 0.35) {
         playCrushSound();
         spawnParticles(truck.x, state.groundY - 4, 10, {
@@ -476,7 +520,11 @@ export function update(dt) {
   if (truck.headlightFlash > 0) truck.headlightFlash -= dt;
   if (truck.happyTimer > 0) truck.happyTimer -= dt;
   if (state.sunSpin > 0) state.sunSpin = Math.max(0, state.sunSpin - dt * 1.4);
-  if (state.screenShake > 0) state.screenShake = Math.max(0, state.screenShake - dt * 22);
+  if (parentSettings.calmMode || sleeping) {
+    state.screenShake = 0;
+  } else if (state.screenShake > 0) {
+    state.screenShake = Math.max(0, state.screenShake - dt * 22);
+  }
 
   // Eye blinking
   truck.blinkTimer -= dt;

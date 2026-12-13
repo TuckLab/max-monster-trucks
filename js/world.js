@@ -20,11 +20,12 @@ import {
   handleCountingHit,
   recordMissionEvent
 } from './edu.js';
+import { parentSettings } from './parent-controls.js';
 
 export function addStars(n, worldX, worldY) {
   state.stars += n;
 
-  if (worldX !== undefined && worldY !== undefined) {
+  if (!parentSettings.hideScore && worldX !== undefined && worldY !== undefined) {
     state.floatingTexts.push({
       x: worldX,
       y: worldY,
@@ -46,9 +47,9 @@ export function addStars(n, worldX, worldY) {
     state.onStarsChanged(state.stars, state.bestScore);
   }
 
-  // Big celebration burst every 50 points
+  // Big celebration burst every 50 points (quietly skipped when Hide Score is enabled)
   const milestone = Math.floor(state.stars / 50);
-  if (milestone > state.lastMilestone) {
+  if (!parentSettings.hideScore && milestone > state.lastMilestone) {
     state.lastMilestone = milestone;
     playChimeSound();
     spawnConfetti(truck.x, truck.y - 110, 40);
@@ -61,6 +62,8 @@ export function addStars(n, worldX, worldY) {
       color: '#fef08a'
     });
     speak('Way to go, ' + edu.childName + '!', { priority: 'low' });
+  } else if (milestone > state.lastMilestone) {
+    state.lastMilestone = milestone;
   }
 }
 
@@ -153,12 +156,14 @@ export function initSky() {
 }
 
 export function spawnParticles(x, y, count, opts = {}) {
-  for (let i = 0; i < count; i++) {
+  const actualCount = parentSettings.calmMode ? Math.max(2, Math.round(count * 0.5)) : count;
+  const spdScale = parentSettings.calmMode ? 0.68 : 1;
+  for (let i = 0; i < actualCount; i++) {
     const minAng = opts.minAng !== undefined ? opts.minAng : 0;
     const maxAng = opts.maxAng !== undefined ? opts.maxAng : Math.PI * 2;
     const ang = minAng + Math.random() * (maxAng - minAng);
-    const minSpd = opts.minSpd !== undefined ? opts.minSpd : 60;
-    const maxSpd = opts.maxSpd !== undefined ? opts.maxSpd : 220;
+    const minSpd = (opts.minSpd !== undefined ? opts.minSpd : 60) * spdScale;
+    const maxSpd = (opts.maxSpd !== undefined ? opts.maxSpd : 220) * spdScale;
     const spd = minSpd + Math.random() * (maxSpd - minSpd);
     const colors = opts.colors || ['#facc15', '#ffffff'];
     const baseLife = opts.life || 0.7;
@@ -177,12 +182,28 @@ export function spawnParticles(x, y, count, opts = {}) {
       shape: opts.shape || 'circle',
       emoji: emojis ? emojis[Math.floor(Math.random() * emojis.length)] : null,
       rot: Math.random() * Math.PI * 2,
-      vrot: (Math.random() - 0.5) * 8
+      vrot: (Math.random() - 0.5) * (parentSettings.calmMode ? 3.2 : 8)
     });
   }
 }
 
 export function spawnConfetti(x, y, count) {
+  if (parentSettings.calmMode) {
+    // Gentle floating pastel sparkles instead of rapid confetti blasts
+    spawnParticles(x, y, Math.max(8, Math.round(count * 0.65)), {
+      minAng: -Math.PI * 0.9,
+      maxAng: -Math.PI * 0.1,
+      minSpd: 65,
+      maxSpd: 165,
+      minR: 5,
+      maxR: 9,
+      colors: ['#fef08a', '#bae6fd', '#fbcfe8', '#bbf7d0', '#ddd6fe'],
+      life: 1.35,
+      gravity: 95,
+      shape: 'star'
+    });
+    return;
+  }
   spawnParticles(x, y, count, {
     minAng: -Math.PI,
     maxAng: 0,

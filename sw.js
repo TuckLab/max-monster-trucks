@@ -1,4 +1,4 @@
-const CACHE_NAME = 'max-monster-trucks-v7';
+const CACHE_NAME = 'max-monster-trucks-v8';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -8,6 +8,8 @@ const PRECACHE_URLS = [
   './js/audio.js',
   './js/state.js',
   './js/edu.js',
+  './js/parent-controls.js',
+  './js/parent-ui.js',
   './js/world.js',
   './js/physics.js',
   './js/renderer.js',

@@ -91,6 +91,14 @@ import {
   recordMissionEvent,
   speak
 } from './edu.js';
+import { isTruckSleeping } from './parent-controls.js';
+import {
+  initParentControlsUI,
+  requestAdultGate,
+  isAnyParentFlowModalOpen,
+  syncParentPeaceUI,
+  syncShareButtonLabel
+} from './parent-ui.js';
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
@@ -105,7 +113,6 @@ const parentBackdrop = document.getElementById('parentBackdrop');
 const parentClose = document.getElementById('parentClose');
 const parentDone = document.getElementById('parentDone');
 const childNameInput = document.getElementById('childNameInput');
-const copyShareBtn = document.getElementById('copyShareBtn');
 const learningModeGrid = document.getElementById('learningModeGrid');
 const muteToggleBtn = document.getElementById('muteToggleBtn');
 const sfxToggleBtn = document.getElementById('sfxToggleBtn');
@@ -165,7 +172,8 @@ function syncModalOpenState() {
   state.modalOpen = Boolean(
     (garageBackdrop && garageBackdrop.classList.contains('open')) ||
     (parentBackdrop && parentBackdrop.classList.contains('open')) ||
-    (worldBackdrop && worldBackdrop.classList.contains('open'))
+    (worldBackdrop && worldBackdrop.classList.contains('open')) ||
+    isAnyParentFlowModalOpen()
   );
 }
 
@@ -186,6 +194,7 @@ function applyChildNameToDOM(name) {
   if (garagePreviewName && state.truckIndex === 5) {
     garagePreviewName.textContent = customTruck.name;
   }
+  syncShareButtonLabel(name);
 }
 
 function renderEduHud() {
@@ -322,6 +331,7 @@ function syncParentModalUI() {
     missionsToggleBtn.classList.toggle('on', edu.missionsEnabled);
     missionsToggleBtn.textContent = edu.missionsEnabled ? 'ON' : 'OFF';
   }
+  syncParentPeaceUI();
   updateSoundButtonIcon();
 }
 
@@ -382,7 +392,7 @@ if (parentBtn) {
     parentHoldTimer = setTimeout(() => {
       openedByHold = true;
       parentBtn.classList.remove('holding');
-      openParentSettings();
+      requestAdultGate('Quick check to open Parent Settings:', openParentSettings);
     }, 1200);
   };
 
@@ -414,37 +424,6 @@ if (parentBackdrop) {
 if (childNameInput) {
   childNameInput.addEventListener('input', () => {
     setChildName(childNameInput.value);
-  });
-}
-
-if (copyShareBtn) {
-  copyShareBtn.addEventListener('click', () => {
-    const name = childNameInput ? childNameInput.value.trim() || edu.childName : edu.childName;
-    setChildName(name);
-    const url = new URL(window.location.href);
-    url.searchParams.set('name', edu.childName);
-    const link = url.toString();
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(link).then(() => {
-        copyShareBtn.textContent = '✅ Copied!';
-        setTimeout(() => {
-          copyShareBtn.textContent = '🔗 Share';
-        }, 1800);
-      }).catch(() => {
-        window.history.replaceState({}, '', link);
-        copyShareBtn.textContent = '✅ Ready!';
-        setTimeout(() => {
-          copyShareBtn.textContent = '🔗 Share';
-        }, 1800);
-      });
-    } else {
-      window.history.replaceState({}, '', link);
-      copyShareBtn.textContent = '✅ Ready!';
-      setTimeout(() => {
-        copyShareBtn.textContent = '🔗 Share';
-      }, 1800);
-    }
-    playPopSound(2);
   });
 }
 
@@ -992,6 +971,7 @@ window.addEventListener('resize', resize);
 
 // Canvas tap/touch interactions!
 function handleCanvasPointer(clientX, clientY) {
+  if (isTruckSleeping()) return;
   hideWelcome();
   ensureAudio();
   const rect = canvas.getBoundingClientRect();
@@ -1535,6 +1515,18 @@ function init() {
   buildGarageUI();
   buildWorldPickerUI();
   buildParentModalUI();
+  initParentControlsUI({
+    onOpenParentSettings: openParentSettings,
+    onCloseParentForPreview: () => {
+      parentBackdrop.classList.remove('open');
+      syncModalOpenState();
+    },
+    onSyncModalState: syncModalOpenState,
+    onSyncParentModal: syncParentModalUI,
+    onHideWelcome: hideWelcome,
+    onRenderEduHud: renderEduHud,
+    onResize: resize
+  });
   syncTopTruckButtons();
   syncSceneButtonUI();
   applyChildNameToDOM(edu.childName);

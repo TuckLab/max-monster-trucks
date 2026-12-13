@@ -3,6 +3,8 @@
 // ============================================================
 
 let audioCtx = null;
+let masterGain = null;
+let calmAudio = false;
 
 function loadAudioBool(key, fallback) {
   try {
@@ -15,6 +17,17 @@ function loadAudioBool(key, fallback) {
 
 let sfxEnabled = loadAudioBool('mmt_sfx_enabled', true);
 let muted = loadAudioBool('mmt_muted', false);
+
+export function setAudioCalmMode(isCalm) {
+  calmAudio = Boolean(isCalm);
+  if (masterGain && audioCtx) {
+    try {
+      masterGain.gain.setTargetAtTime(calmAudio ? 0.55 : 1.0, audioCtx.currentTime, 0.08);
+    } catch (e) {
+      masterGain.gain.value = calmAudio ? 0.55 : 1.0;
+    }
+  }
+}
 
 export function isSfxEnabled() {
   return sfxEnabled;
@@ -57,12 +70,19 @@ export function ensureAudio() {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (Ctx) {
       audioCtx = new Ctx();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = calmAudio ? 0.55 : 1.0;
+      masterGain.connect(audioCtx.destination);
     }
   }
   if (audioCtx && audioCtx.state === 'suspended') {
     audioCtx.resume().catch(() => {});
   }
   return audioCtx;
+}
+
+function getOut(ctx) {
+  return masterGain || ctx.destination;
 }
 
 export function playEngineRev(boost) {
@@ -95,7 +115,7 @@ export function playEngineRev(boost) {
   osc.connect(filter);
   osc2.connect(filter);
   filter.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(getOut(ctx));
 
   osc.start(now);
   osc2.start(now);
@@ -124,7 +144,7 @@ export function playBlastOffSound() {
   ng.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
   noise.connect(filter);
   filter.connect(ng);
-  ng.connect(ctx.destination);
+  ng.connect(getOut(ctx));
   noise.start(now);
 
   const osc = ctx.createOscillator();
@@ -136,7 +156,7 @@ export function playBlastOffSound() {
   gain.gain.linearRampToValueAtTime(0.16, now + 0.04);
   gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
   osc.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(getOut(ctx));
   osc.start(now);
   osc.stop(now + 0.5);
 }
@@ -155,7 +175,7 @@ export function playJumpSound() {
   gain.gain.linearRampToValueAtTime(0.22, now + 0.03);
   gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
   osc.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(getOut(ctx));
   osc.start(now);
   osc.stop(now + 0.32);
 }
@@ -185,7 +205,7 @@ export function playBoingSound() {
   gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
 
   osc.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(getOut(ctx));
   osc.start(now);
   lfo.start(now);
   osc.stop(now + 0.5);
@@ -214,7 +234,7 @@ function playBellNote(ctx, freq, startTime, duration = 0.45, volume = 0.12) {
   g1.gain.linearRampToValueAtTime(volume, startTime + 0.008);
   g1.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
   osc1.connect(g1);
-  g1.connect(ctx.destination);
+  g1.connect(getOut(ctx));
   osc1.start(startTime);
   osc1.stop(startTime + duration + 0.02);
 
@@ -227,7 +247,7 @@ function playBellNote(ctx, freq, startTime, duration = 0.45, volume = 0.12) {
   g2.gain.linearRampToValueAtTime(volume * 0.35, startTime + 0.004);
   g2.gain.exponentialRampToValueAtTime(0.0001, startTime + duration * 0.32);
   osc2.connect(g2);
-  g2.connect(ctx.destination);
+  g2.connect(getOut(ctx));
   osc2.start(startTime);
   osc2.stop(startTime + duration * 0.35 + 0.02);
 }
@@ -261,7 +281,7 @@ export function playSleighBellsSound() {
     src.connect(hp);
     hp.connect(bp);
     bp.connect(ng);
-    ng.connect(ctx.destination);
+    ng.connect(getOut(ctx));
     src.start(now + offset);
   });
 
@@ -305,7 +325,7 @@ export function playSantaSound() {
 
     osc.connect(filter);
     filter.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(getOut(ctx));
     osc.start(now + t);
     osc.stop(now + t + 0.18);
   });
@@ -331,7 +351,7 @@ export function playCloudSound(isSnow = false) {
     pg.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
     puff.connect(filter);
     filter.connect(pg);
-    pg.connect(ctx.destination);
+    pg.connect(getOut(ctx));
     puff.start(now);
 
     [1567.98, 1760, 2093, 1396.91].forEach((freq, i) => {
@@ -354,7 +374,7 @@ export function playCloudSound(isSnow = false) {
   rg.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
   rain.connect(rainFilter);
   rainFilter.connect(rg);
-  rg.connect(ctx.destination);
+  rg.connect(getOut(ctx));
   rain.start(now);
 
   // Cute water-drop bloop/plip droplets falling from the cloud
@@ -374,7 +394,7 @@ export function playCloudSound(isSnow = false) {
     g.gain.linearRampToValueAtTime(0.11, now + t + 0.01);
     g.gain.exponentialRampToValueAtTime(0.001, now + t + 0.07);
     osc.connect(g);
-    g.connect(ctx.destination);
+    g.connect(getOut(ctx));
     osc.start(now + t);
     osc.stop(now + t + 0.08);
   });
@@ -433,7 +453,7 @@ export function playDinoRoarSound() {
 
   osc.connect(filter);
   filter.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(getOut(ctx));
   osc.start(now);
   lfo.start(now);
   osc.stop(now + 0.52);
@@ -464,7 +484,7 @@ export function playDuckQuackSound() {
 
     osc.connect(filter);
     filter.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(getOut(ctx));
     osc.start(now + offset);
     osc.stop(now + offset + 0.17);
   });
@@ -489,7 +509,7 @@ export function playSirenSound() {
   gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
 
   osc.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(getOut(ctx));
   osc.start(now);
   osc.stop(now + 0.57);
 }
@@ -522,7 +542,7 @@ export function playAirHornSound(truckIdx) {
       gain.gain.exponentialRampToValueAtTime(0.001, now + offset + dur);
       osc.connect(filter);
       filter.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(getOut(ctx));
       osc.start(now + offset);
       osc.stop(now + offset + dur + 0.02);
     });
@@ -568,7 +588,7 @@ export function playBubbleWashSound() {
     gain.gain.linearRampToValueAtTime(0.15, now + offset + 0.012);
     gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.085);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(getOut(ctx));
     osc.start(now + offset);
     osc.stop(now + offset + 0.095);
   });
@@ -604,7 +624,7 @@ export function playIceSlideSound() {
   wg.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
   whoosh.connect(filter);
   filter.connect(wg);
-  wg.connect(ctx.destination);
+  wg.connect(getOut(ctx));
   whoosh.start(now);
 
   [1046.5, 1318.5, 1568, 2093].forEach((freq, i) => {
@@ -626,7 +646,7 @@ export function playCrushSound() {
   gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
   noise.connect(filter);
   filter.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(getOut(ctx));
   noise.start(now);
 
   const osc = ctx.createOscillator();
@@ -637,7 +657,7 @@ export function playCrushSound() {
   og.gain.setValueAtTime(0.26, now);
   og.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
   osc.connect(og);
-  og.connect(ctx.destination);
+  og.connect(getOut(ctx));
   osc.start(now);
   osc.stop(now + 0.18);
 }
@@ -658,7 +678,7 @@ export function playPopSound(pitchOffset) {
   ng.gain.exponentialRampToValueAtTime(0.001, now + 0.038);
   snap.connect(filter);
   filter.connect(ng);
-  ng.connect(ctx.destination);
+  ng.connect(getOut(ctx));
   snap.start(now);
 
   // Warm juicy bubble-pop thump
@@ -671,7 +691,7 @@ export function playPopSound(pitchOffset) {
   gain.gain.setValueAtTime(0.2, now);
   gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
   osc.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(getOut(ctx));
   osc.start(now);
   osc.stop(now + 0.085);
 }
@@ -691,7 +711,7 @@ export function playSplashSound() {
   gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
   src.connect(filter);
   filter.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(getOut(ctx));
   src.start(now);
 }
 
@@ -730,7 +750,7 @@ export function playUfoSound() {
   gain.gain.exponentialRampToValueAtTime(0.001, now + 0.56);
 
   osc.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(getOut(ctx));
   osc.start(now);
   lfo.start(now);
   osc.stop(now + 0.58);
@@ -753,7 +773,7 @@ export function playAlienSound() {
     gain.gain.linearRampToValueAtTime(0.16, t + 0.012);
     gain.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(getOut(ctx));
     osc.start(t);
     osc.stop(t + 0.08);
   });
@@ -773,7 +793,7 @@ export function playCosmicBounceSound() {
   gain.gain.linearRampToValueAtTime(0.22, now + 0.03);
   gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
   osc.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(getOut(ctx));
   osc.start(now);
   osc.stop(now + 0.5);
 }
@@ -793,8 +813,25 @@ export function playCoconutSound() {
     gain.gain.linearRampToValueAtTime(0.24, now + offset + 0.01);
     gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.11);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(getOut(ctx));
     osc.start(now + offset);
     osc.stop(now + offset + 0.12);
+  });
+}
+
+export function playLullabySound() {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  // Gentle, warm music-box lullaby phrase (E5 -> C5 -> G4 -> A4 -> C5)
+  const notes = [
+    { f: 659.25, t: 0.0, d: 0.55, v: 0.1 },
+    { f: 523.25, t: 0.36, d: 0.55, v: 0.095 },
+    { f: 392.0, t: 0.72, d: 0.65, v: 0.09 },
+    { f: 440.0, t: 1.12, d: 0.55, v: 0.085 },
+    { f: 523.25, t: 1.5, d: 1.05, v: 0.1 }
+  ];
+  notes.forEach((n) => {
+    playBellNote(ctx, n.f, now + n.t, n.d, n.v);
   });
 }

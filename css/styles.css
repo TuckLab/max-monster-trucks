@@ -1197,3 +1197,503 @@ html, body {
     font-size: 26px;
   }
 }
+
+/* ============================================================
+   BLOCK 2: PARENT PEACE-OF-MIND, AGE PRESETS, ADULT GATE & SLEEPY TRUCK
+   ============================================================ */
+
+/* Hide Score Counter mode (pure low-guilt toybox play) */
+#app.hide-score #starBadge,
+#app.hide-score #bestBadge {
+  display: none !important;
+}
+
+/* Little Toddler Preset (1.5-3 yrs): 4 extra-large intuitive buttons */
+#app.age-toddler #btnBack,
+#app.age-toddler #btnTurbo,
+#app.age-toddler #btnBlast {
+  display: none !important;
+}
+
+#app.age-toddler .control-dock {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+#app.age-toddler .action-btn,
+#app.age-toddler .action-btn:nth-child(n + 5) {
+  grid-column: span 1;
+  height: 76px;
+  border-radius: 22px;
+}
+
+#app.age-toddler .action-icon {
+  font-size: 32px;
+}
+
+#app.age-toddler .action-label {
+  font-size: 13px;
+}
+
+@media (min-width: 640px) {
+  #app.age-toddler .control-dock {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-height: 480px) {
+  #app.age-toddler .action-btn,
+  #app.age-toddler .action-btn:nth-child(n + 5) {
+    height: 58px;
+  }
+  #app.age-toddler .action-icon {
+    font-size: 24px;
+  }
+}
+
+/* Transparent Generic vs Personalized Share buttons */
+.share-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.share-link-btn.generic-share {
+  border-color: #cbd5e1;
+  background: #f1f5f9;
+  color: #334155;
+}
+
+.share-note {
+  margin-top: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748b;
+}
+
+/* Age & Play Style Preset Cards */
+.age-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.age-preset-btn {
+  padding: 8px 6px;
+  border-radius: 15px;
+  border: 3px solid #e2e8f0;
+  background: #f8fafc;
+  color: #1e293b;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 2px;
+  transition: transform 0.1s ease, border-color 0.12s, background 0.12s;
+}
+
+.age-preset-btn:active {
+  transform: scale(0.95);
+}
+
+.age-preset-btn.selected {
+  border-color: #0284c7;
+  background: #e0f2fe;
+}
+
+.age-preset-icon {
+  font-size: 22px;
+  line-height: 1.1;
+}
+
+.age-preset-title {
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.age-preset-ages {
+  font-size: 10px;
+  font-weight: 800;
+  color: #0369a1;
+}
+
+.age-preset-desc {
+  font-size: 10px;
+  font-weight: 700;
+  color: #64748b;
+  line-height: 1.2;
+}
+
+/* Sleepy Truck Session Timer Controls */
+.garage-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.garage-label-row .garage-label {
+  margin-bottom: 0;
+}
+
+.timer-status-badge {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #e0f2fe;
+  color: #0369a1;
+  font-size: 11px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.timer-pill-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.timer-pill-btn {
+  height: 38px;
+  border-radius: 12px;
+  border: 2.5px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.timer-pill-btn.selected {
+  border-color: #4f46e5;
+  background: #e0e7ff;
+  color: #312e81;
+}
+
+.timer-help-row {
+  margin-top: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.timer-help-text {
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.mini-action-btn {
+  flex: 0 0 auto;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 2px solid #c7d2fe;
+  background: #eef2ff;
+  color: #3730a3;
+  font-size: 11.5px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mini-action-btn:active {
+  transform: scale(0.94);
+}
+
+/* Parent Privacy Promise & Phone Lock Guide Card */
+.trust-card {
+  padding: 11px 12px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #f0fdf4 0%, #dcfce7 100%);
+  border: 2px solid #86efac;
+  color: #14532d;
+}
+
+.trust-title {
+  font-size: 13px;
+  font-weight: 900;
+  margin-bottom: 4px;
+}
+
+.trust-copy {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #166534;
+}
+
+.guided-access-details {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1.5px dashed #86efac;
+  font-size: 12px;
+}
+
+.guided-access-details summary {
+  font-weight: 900;
+  cursor: pointer;
+  color: #14532d;
+}
+
+.guided-access-body {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #166534;
+}
+
+/* Hardened Adult Gate Modal */
+#adultGateBackdrop {
+  z-index: 70;
+}
+
+.gate-card {
+  max-width: 390px;
+  border-color: #6366f1;
+}
+
+.gate-subtitle {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #64748b;
+  text-align: center;
+  margin-bottom: 8px;
+}
+
+.gate-prompt {
+  font-size: 20px;
+  font-weight: 900;
+  color: #0f172a;
+  text-align: center;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: #eef2ff;
+  border: 2px solid #c7d2fe;
+  margin-bottom: 10px;
+}
+
+.gate-progress {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  min-height: 0;
+}
+
+.gate-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  border: 2.5px solid #cbd5e1;
+  background: #f8fafc;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 900;
+  color: #4f46e5;
+}
+
+.gate-dot.filled {
+  border-color: #4f46e5;
+  background: #e0e7ff;
+}
+
+.gate-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  margin-bottom: 6px;
+}
+
+.gate-options.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.gate-opt-btn {
+  height: 52px;
+  border-radius: 15px;
+  border: 3px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 21px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #cbd5e1;
+}
+
+.gate-opt-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #cbd5e1;
+}
+
+.gate-feedback {
+  min-height: 20px;
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #dc2626;
+  margin-top: 4px;
+}
+
+@keyframes gateShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-7px); }
+  75% { transform: translateX(7px); }
+}
+
+.gate-card.shake {
+  animation: gateShake 0.28s ease;
+}
+
+/* Cozy Sleepy Truck Bedtime Overlay (keeps resting truck visible below!) */
+.sleep-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: radial-gradient(circle at 50% 25%, rgba(30, 27, 75, 0.35), rgba(15, 23, 42, 0.56));
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: max(22px, calc(env(safe-area-inset-top) + 18px)) 16px 16px;
+}
+
+.sleep-overlay.open {
+  display: flex;
+}
+
+.sleep-card {
+  width: 100%;
+  max-width: 380px;
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.94) 0%, rgba(15, 23, 42, 0.96) 100%);
+  border: 3px solid #fde047;
+  border-radius: 26px;
+  padding: 18px 18px 16px;
+  text-align: center;
+  color: #f8fafc;
+  box-shadow: 0 18px 44px rgba(2, 6, 23, 0.55);
+}
+
+.sleep-moon {
+  font-size: 36px;
+  line-height: 1;
+  margin-bottom: 6px;
+}
+
+.sleep-title {
+  font-size: 22px;
+  font-weight: 900;
+  color: #fef08a;
+  margin-bottom: 5px;
+}
+
+.sleep-sub {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #cbd5e1;
+  line-height: 1.35;
+  margin-bottom: 14px;
+}
+
+.sleep-unlock-btn {
+  padding: 9px 16px;
+  border-radius: 999px;
+  border: 2px solid rgba(148, 163, 184, 0.5);
+  background: rgba(51, 65, 85, 0.85);
+  color: #e2e8f0;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.sleep-unlock-btn:active {
+  transform: scale(0.96);
+}
+
+@media (max-height: 480px) {
+  .sleep-overlay {
+    padding-top: 8px;
+  }
+  .sleep-card {
+    max-width: 440px;
+    padding: 10px 14px;
+  }
+  .sleep-moon {
+    font-size: 24px;
+    margin-bottom: 2px;
+  }
+  .sleep-title {
+    font-size: 17px;
+  }
+  .sleep-sub {
+    font-size: 12px;
+    margin-bottom: 8px;
+  }
+}
+
+/* One-Time First-Launch Parent Welcome Card */
+#welcomeModalBackdrop {
+  z-index: 65;
+}
+
+.welcome-card {
+  border-color: #4ade80;
+}
+
+.welcome-intro {
+  font-size: 13px;
+  font-weight: 700;
+  color: #475569;
+  line-height: 1.35;
+  margin-bottom: 12px;
+}
+
+.welcome-mode-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.welcome-mode-pill {
+  padding: 7px 11px;
+  border-radius: 999px;
+  border: 2.5px solid #cbd5e1;
+  background: #f8fafc;
+  color: #1e293b;
+  font-size: 12.5px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.welcome-mode-pill.selected {
+  border-color: #0284c7;
+  background: #e0f2fe;
+  color: #0c4a6e;
+}
+
+.welcome-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.welcome-skip-link {
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-size: 12.5px;
+  font-weight: 800;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 4px 8px;
+}

@@ -178,13 +178,59 @@
             <div class="garage-label">Child's Name (Personalizes Game &amp; Spelling)</div>
             <div class="name-input-row">
               <input type="text" id="childNameInput" class="name-input" maxlength="16" placeholder="Max" autocomplete="off" />
-              <button type="button" id="copyShareBtn" class="share-link-btn" title="Copy personalized link for another parent">🔗 Share</button>
             </div>
+            <div class="share-row">
+              <button type="button" id="copyGenericShareBtn" class="share-link-btn generic-share" title="Share link without child's name">🔗 Share App</button>
+              <button type="button" id="copyShareBtn" class="share-link-btn" title="Includes child's name in URL">✨ Share for Max</button>
+            </div>
+            <div class="share-note">Generic link shares no name. Personalized link puts the name in the URL.</div>
+          </div>
+
+          <div class="garage-section">
+            <div class="garage-label">Age &amp; Play Style Preset</div>
+            <div id="agePresetGrid" class="age-preset-grid"></div>
           </div>
 
           <div class="garage-section">
             <div class="garage-label">Learning Mode (Zero-Fail!)</div>
             <div id="learningModeGrid" class="mode-grid"></div>
+          </div>
+
+          <div class="garage-section">
+            <div class="garage-label">Calm &amp; Screen-Time Balance</div>
+            <div class="toggle-row">
+              <div class="toggle-info">
+                <div class="toggle-title">🌿 Calm / Gentle Mode</div>
+                <div class="toggle-sub">No screen shake, soft sparkles, gentler pace &amp; audio</div>
+              </div>
+              <button type="button" id="calmToggleBtn" class="toggle-pill">OFF</button>
+            </div>
+            <div class="toggle-row">
+              <div class="toggle-info">
+                <div class="toggle-title">🙈 Hide Score Counter</div>
+                <div class="toggle-sub">Stress-free open toybox play with no star points</div>
+              </div>
+              <button type="button" id="hideScoreToggleBtn" class="toggle-pill">OFF</button>
+            </div>
+            <div class="toggle-row">
+              <div class="toggle-info">
+                <div class="toggle-title">🎯 Mini-Missions</div>
+                <div class="toggle-sub">Fun world goals with fireworks finale</div>
+              </div>
+              <button type="button" id="missionsToggleBtn" class="toggle-pill">OFF</button>
+            </div>
+          </div>
+
+          <div class="garage-section">
+            <div class="garage-label-row">
+              <span class="garage-label">🌙 Sleepy Truck Bedtime Timer</span>
+              <span id="timerStatusBadge" class="timer-status-badge">Off</span>
+            </div>
+            <div id="sessionTimerRow" class="timer-pill-row"></div>
+            <div class="timer-help-row">
+              <span class="timer-help-text">Sky fades to dusk, then truck tucks in peacefully.</span>
+              <button type="button" id="previewSleepBtn" class="mini-action-btn">👀 Preview</button>
+            </div>
           </div>
 
           <div class="garage-section">
@@ -213,19 +259,78 @@
           </div>
 
           <div class="garage-section">
-            <div class="garage-label">Gameplay</div>
-            <div class="toggle-row">
-              <div class="toggle-info">
-                <div class="toggle-title">🎯 Mini-Missions</div>
-                <div class="toggle-sub">Fun world goals with fireworks finale</div>
-              </div>
-              <button type="button" id="missionsToggleBtn" class="toggle-pill">OFF</button>
+            <div class="trust-card">
+              <div class="trust-title">🛡️ Parent Privacy Promise</div>
+              <p class="trust-copy">100% ad-free. Zero trackers or analytics. Your child's name and custom trucks stay strictly on this device.</p>
+              <details class="guided-access-details">
+                <summary>🔒 How to lock this app on your phone</summary>
+                <div class="guided-access-body">
+                  <div><strong>iPhone / iPad:</strong> Settings → Accessibility → Guided Access → ON. Then triple-click the Side button while playing.</div>
+                  <div><strong>Android:</strong> Settings → Security → App Pinning → ON. Then open Recent Apps → tap app icon → Pin.</div>
+                </div>
+              </details>
             </div>
           </div>
         </div>
 
         <div class="modal-footer">
           <button type="button" id="parentDone" class="garage-done">Save &amp; Play! 🏁</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Hardened Adult Gate Modal (COPPA / Kids Category Grade) -->
+    <div id="adultGateBackdrop" class="garage-backdrop" role="dialog" aria-modal="true" aria-label="Grown-Up Check">
+      <div class="garage-card gate-card">
+        <div class="garage-header">
+          <div class="garage-title">🔒 For Grown-Ups Only</div>
+          <button type="button" id="adultGateClose" class="garage-close" aria-label="Cancel">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="gate-subtitle" id="adultGateSub">Quick check to keep settings toddler-proof:</div>
+          <div class="gate-prompt" id="adultGatePrompt">What is 7 + 5?</div>
+          <div class="gate-progress" id="adultGateProgress"></div>
+          <div class="gate-options" id="adultGateOptions"></div>
+          <div class="gate-feedback" id="adultGateFeedback" aria-live="polite"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cozy Sleepy Truck Bedtime Overlay -->
+    <div id="sleepOverlay" class="sleep-overlay" role="dialog" aria-modal="true" aria-label="Truck Bedtime">
+      <div class="sleep-card">
+        <div class="sleep-moon" aria-hidden="true">🌙✨</div>
+        <div class="sleep-title" id="sleepTitle">Night-Night, Blaze!</div>
+        <div class="sleep-sub" id="sleepSub">All tucked in for a cozy rest. Great job playing today!</div>
+        <button type="button" id="sleepParentUnlockBtn" class="sleep-unlock-btn">🔒 Grown-Up Unlock</button>
+      </div>
+    </div>
+
+    <!-- One-Time First-Launch Parent Welcome Card -->
+    <div id="welcomeModalBackdrop" class="garage-backdrop" role="dialog" aria-modal="true" aria-label="Welcome Parents">
+      <div class="garage-card welcome-card">
+        <div class="garage-header">
+          <div class="garage-title">👋 Welcome, Grown-Up!</div>
+          <button type="button" id="welcomeSkipX" class="garage-close" aria-label="Skip setup">✕</button>
+        </div>
+        <div class="modal-body">
+          <p class="welcome-intro">100% ad-free &amp; offline. Personalize in 5 seconds—or jump straight in!</p>
+          <div class="garage-section">
+            <div class="garage-label">Who's Driving Today?</div>
+            <input type="text" id="welcomeNameInput" class="name-input" maxlength="16" placeholder="Max" autocomplete="off" />
+          </div>
+          <div class="garage-section">
+            <div class="garage-label">Choose Age Preset</div>
+            <div id="welcomeAgeGrid" class="age-preset-grid"></div>
+          </div>
+          <div class="garage-section">
+            <div class="garage-label">Starting Learning Mode</div>
+            <div id="welcomeModeRow" class="welcome-mode-row"></div>
+          </div>
+        </div>
+        <div class="modal-footer welcome-footer">
+          <button type="button" id="welcomeStartBtn" class="garage-done">Start Playing! 🏁</button>
+          <button type="button" id="welcomeSkipBtn" class="welcome-skip-link">Skip for now</button>
         </div>
       </div>
     </div>

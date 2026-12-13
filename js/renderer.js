@@ -5,6 +5,7 @@
 import { TRUCK_SIZES } from './config.js';
 import { state, truck, customTruck, getCurrentScene } from './state.js';
 import { edu, getActiveLetterTarget, getTargetHintAlpha } from './edu.js';
+import { getTwilightBlend, isTruckSleeping, parentSettings } from './parent-controls.js';
 
 function drawStarShape(ctx, cx, cy, spikes, outerR, innerR) {
   let rot = (Math.PI / 2) * 3;
@@ -869,15 +870,29 @@ function drawBackground(ctx, now) {
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, W, groundY + 10);
 
-  // Twinkling stars in Night Stadium, Snowy Mountain, and Space Moon
-  if (sc.isNight || sc.isSnow || sc.isSpace) {
+  // Gentle dusk -> starry twilight wind-down for Sleepy Truck timer
+  const twilight = getTwilightBlend();
+  if (twilight > 0.01) {
+    ctx.save();
+    const duskGrad = ctx.createLinearGradient(0, 0, 0, groundY);
+    duskGrad.addColorStop(0, 'rgba(15, 23, 42, ' + (twilight * 0.72).toFixed(2) + ')');
+    duskGrad.addColorStop(0.65, 'rgba(67, 56, 202, ' + (twilight * 0.45).toFixed(2) + ')');
+    duskGrad.addColorStop(1, 'rgba(249, 115, 22, ' + (Math.sin(twilight * Math.PI) * 0.32 + twilight * 0.14).toFixed(2) + ')');
+    ctx.fillStyle = duskGrad;
+    ctx.fillRect(0, 0, W, groundY + 10);
+    ctx.restore();
+  }
+
+  // Twinkling stars in Night Stadium, Snowy Mountain, Space Moon, or Sleepy Twilight
+  if (sc.isNight || sc.isSnow || sc.isSpace || twilight > 0.12) {
+    const twilightStarMult = (sc.isNight || sc.isSpace) ? 1 : Math.max(sc.isSnow ? 0.6 : 0, twilight);
     for (let i = 0; i < state.nightStars.length; i++) {
       const st = state.nightStars[i];
       const baseAlpha = sc.isSnow ? 0.35 : 0.55;
-      const alpha = (sc.isSnow ? 0.25 : 0.45) + baseAlpha * Math.sin(now * 2.5 + st.phase);
+      const alpha = ((sc.isSnow ? 0.25 : 0.45) + baseAlpha * Math.sin(now * 2.5 + st.phase)) * twilightStarMult;
       ctx.save();
       ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-      ctx.fillStyle = sc.isSpace ? (st.color || '#ffffff') : '#ffffff';
+      ctx.fillStyle = sc.isSpace ? (st.color || '#ffffff') : '#fef9c3';
       ctx.beginPath();
       ctx.arc(st.x * W, st.y * groundY, st.r, 0, Math.PI * 2);
       ctx.fill();
@@ -1890,7 +1905,7 @@ function drawMonsterTruck(ctx, now, previewOpts = null) {
   const bodyLift = -54 + suspBounce;
   const honkScale = honkTimer > 0 ? 1 + Math.sin(honkTimer * 35) * 0.05 : 1;
 
-  if ((!isPreview && sc.isNight) || headlightFlash > 0) {
+  if (!(!isPreview && isTruckSleeping()) && ((!isPreview && sc.isNight) || headlightFlash > 0)) {
     ctx.save();
     ctx.translate(68, bodyLift - 4);
     const beamGrad = ctx.createLinearGradient(0, 0, 190, 0);
@@ -2239,7 +2254,18 @@ function drawMonsterTruck(ctx, now, previewOpts = null) {
 
   const eyeY = -40;
   const eyePositions = [2, 22];
-  if (tDef.eyes === 'shades') {
+  const sleepingNow = !isPreview && isTruckSleeping();
+
+  if (sleepingNow) {
+    eyePositions.forEach((ex) => {
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(ex, eyeY - 1, 6.5, Math.PI * 0.12, Math.PI * 0.88);
+      ctx.stroke();
+    });
+  } else if (tDef.eyes === 'shades') {
     ctx.fillStyle = '#0f172a';
     ctx.strokeStyle = '#facc15';
     ctx.lineWidth = 2.5;
@@ -2304,8 +2330,8 @@ function drawMonsterTruck(ctx, now, previewOpts = null) {
     });
   }
 
-  // Front Headlight
-  ctx.fillStyle = ((!isPreview && sc.isNight) || headlightFlash > 0) ? '#fef08a' : '#fde047';
+  // Front Headlight (dimmed gently while sleeping!)
+  ctx.fillStyle = sleepingNow ? '#94a3b8' : ((!isPreview && sc.isNight) || headlightFlash > 0 ? '#fef08a' : '#fde047');
   ctx.strokeStyle = '#1e293b';
   ctx.lineWidth = 2.5;
   ctx.beginPath();
@@ -2330,6 +2356,25 @@ function drawMonsterTruck(ctx, now, previewOpts = null) {
     ctx.fill();
     drawStarShape(ctx, 0, -76, 4, 9, 3);
     ctx.fill();
+  }
+
+  // Gentle floating Zzz sleep bubbles when tucked in for bedtime!
+  if (sleepingNow) {
+    ctx.save();
+    ctx.textAlign = 'center';
+    ['z', 'Z', 'z'].forEach((ch, idx) => {
+      const phase = ((now * 0.45 + idx * 0.33) % 1);
+      const zx = 34 + idx * 14 + Math.sin(now * 2 + idx) * 5;
+      const zy = -72 - phase * 42;
+      ctx.globalAlpha = Math.sin(phase * Math.PI) * 0.9;
+      ctx.font = '900 ' + (14 + idx * 3) + 'px ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
+      ctx.fillStyle = '#fef08a';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 3;
+      ctx.strokeText(ch, zx, zy);
+      ctx.fillText(ch, zx, zy);
+    });
+    ctx.restore();
   }
 
   ctx.restore(); // end body group
@@ -2466,7 +2511,7 @@ function drawFloatingTexts(ctx) {
 
 export function render(ctx, now) {
   ctx.save();
-  if (state.screenShake > 0.2) {
+  if (!parentSettings.calmMode && !isTruckSleeping() && state.screenShake > 0.2) {
     ctx.translate(
       (Math.random() - 0.5) * state.screenShake,
       (Math.random() - 0.5) * state.screenShake
