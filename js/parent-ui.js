@@ -3,7 +3,7 @@
 // ============================================================
 
 import { SCENES } from './config.js';
-import { customTruck } from './state.js';
+import { customTruck, getCurrentScene } from './state.js';
 import {
   ensureAudio,
   playPopSound,
@@ -67,6 +67,7 @@ import { cancelStuntRun } from './stunt-mode.js';
 import {
   EXPANSION_PACKS,
   getWeekendWorldInfo,
+  getOwnedPackIds,
   isPackOwned,
   hasAllAccess,
   getActiveBillingAdapter,
@@ -108,6 +109,8 @@ const shopFeedbackLine = document.getElementById('shopFeedbackLine');
 const restorePurchasesBtn = document.getElementById('restorePurchasesBtn');
 const resetDemoShopBtn = document.getElementById('resetDemoShopBtn');
 const shopAdapterNote = document.getElementById('shopAdapterNote');
+const copyDiagnosticsBtn = document.getElementById('copyDiagnosticsBtn');
+const diagnosticsFeedback = document.getElementById('diagnosticsFeedback');
 const weeklySnapshotTitle = document.getElementById('weeklySnapshotTitle');
 const weeklyStatsGrid = document.getElementById('weeklyStatsGrid');
 const resetStatsBtn = document.getElementById('resetStatsBtn');
@@ -756,8 +759,52 @@ function initWelcomeModal() {
 }
 
 // ------------------------------------------------------------
-// INITIALIZATION
+// INITIALIZATION & ZERO-PII TESTER DIAGNOSTICS
 // ------------------------------------------------------------
+export function buildAnonymousDiagnosticsText() {
+  const w = typeof window !== 'undefined' ? window.innerWidth : 0;
+  const h = typeof window !== 'undefined' ? window.innerHeight : 0;
+  const dpr = typeof window !== 'undefined' ? Math.round((window.devicePixelRatio || 1) * 10) / 10 : 1;
+  const orientation = w >= h ? 'landscape' : 'portrait';
+  const isStandalone = Boolean(
+    typeof window !== 'undefined' &&
+      ((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+        window.navigator.standalone === true)
+  );
+  const platform = (typeof navigator !== 'undefined' && (navigator.platform || 'unknown')) || 'unknown';
+  const touchPts = (typeof navigator !== 'undefined' && navigator.maxTouchPoints) || 0;
+  let voicesCount = 0;
+  try {
+    if (typeof window !== 'undefined' && window.speechSynthesis && window.speechSynthesis.getVoices) {
+      voicesCount = window.speechSynthesis.getVoices().length;
+    }
+  } catch (e) {}
+  const sc = getCurrentScene();
+  const adapter = getActiveBillingAdapter();
+
+  return [
+    "Max's Monster Trucks — Tester Diagnostics (Zero Personal Data)",
+    'Build: Alpha PWA (sw-v14)',
+    'Viewport: ' + w + 'x' + h + ' (dpr ' + dpr + ', ' + orientation + ')',
+    'Display: ' + (isStandalone ? 'standalone PWA' : 'browser tab'),
+    'Platform: ' + platform + ' | touchPoints=' + touchPts + ' | speechVoices=' + voicesCount,
+    'Audio: muted=' + isMuted() + ', quiet=' + isQuietMode() + ', voice=' + Boolean(edu.voiceEnabled),
+    'Settings: age=' +
+      parentSettings.agePreset +
+      ', calm=' +
+      parentSettings.calmMode +
+      ', hideScore=' +
+      parentSettings.hideScore +
+      ', mode=' +
+      edu.learningMode +
+      ', scene=' +
+      (sc ? sc.id : 'park') +
+      ', profiles=' +
+      getProfiles().length,
+    'Store: adapter=' + (adapter ? adapter.id : 'web_preview') + ', ownedPacks=' + getOwnedPackIds().length
+  ].join('\n');
+}
+
 function copyLinkWithFeedback(btnEl, urlStr, defaultLabel) {
   const showDone = (txt) => {
     btnEl.textContent = txt;
@@ -1007,6 +1054,34 @@ export function initParentControlsUI(callbacks = {}) {
       url.searchParams.set('name', edu.childName);
       url.searchParams.delete('skipWelcome');
       copyLinkWithFeedback(copyShareBtn, url.toString(), () => '✨ Share for ' + edu.childName);
+      playPopSound(2);
+    });
+  }
+
+  // Zero-PII Alpha Tester Diagnostics copy button (strictly behind Adult Gate, never auto-uploaded)
+  if (copyDiagnosticsBtn) {
+    copyDiagnosticsBtn.addEventListener('click', () => {
+      ensureAudio();
+      const text = buildAnonymousDiagnosticsText();
+      const showCopied = (ok) => {
+        copyDiagnosticsBtn.textContent = ok ? '✅ Diagnostics Copied!' : '📋 Diagnostics Ready';
+        if (diagnosticsFeedback) {
+          diagnosticsFeedback.textContent = ok
+            ? 'Copied device & settings summary (zero personal data) — paste into any message!'
+            : text;
+        }
+        setTimeout(() => {
+          copyDiagnosticsBtn.textContent = '📋 Copy Tester Diagnostics';
+        }, 2400);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard
+          .writeText(text)
+          .then(() => showCopied(true))
+          .catch(() => showCopied(false));
+      } else {
+        showCopied(false);
+      }
       playPopSound(2);
     });
   }
